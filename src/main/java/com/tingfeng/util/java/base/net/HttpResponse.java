@@ -1,25 +1,27 @@
 package com.tingfeng.util.java.base.net;
 
+import com.tingfeng.util.java.base.net.body.BodyStore;
+import com.tingfeng.util.java.base.net.body.BodyStoreContext;
+import com.tingfeng.util.java.base.net.body.StoredBody;
 import com.tingfeng.util.java.base.net.transport.TransportResponse;
 
 import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.Inflater;
 import java.util.zip.InflaterInputStream;
@@ -28,12 +30,13 @@ import java.util.zip.InflaterInputStream;
  * HTTP 响应（唯一响应类型）
  *
  * - status 始终是真实 HTTP 状态码；4xx/5xx 正常返回，不抛异常；
- * - body 默认由 getBody() 阻塞读取（10MiB 内存阈值，超出溢写系统临时目录），
+ * - body 默认由 getBody() 阻塞读取（10MiB 内存阈值，超出按 BodyStore 策略溢写临时文件），
  *   也可用 getBody(true) 立即取得原始流；
  * - getBodyAsBytes/getBodyAsString/getBodyAs(mapper) 为完整数据/返回型快捷转换；
  * - getBodyAsLines(LineConsumer) 为行协议回调型流式解析；
+ * - 异步：getBodyAsync / getBodyAsAsync 在工作线程读取并返回 CompletableFuture，取消会关闭响应流；
  * - 默认对非 2xx 做状态校验（调用 body 方法时抛 HttpStatusException），可用 ignoreStatus 跳过；
- * - body 一次性消费；close() 释放连接并清理临时文件。
+ * - body 一次性消费；close() 释放连接并清理存储资源。
  *
  * @author huitoukest
  */
@@ -47,14 +50,19 @@ public final class HttpResponse implements Closeable {
     private final String finalUrl;
     private final MediaType mediaType;
     private final Charset charset;
+    private final Executor asyncExecutor;
 
     private final List<Closeable> resources = new ArrayList<Closeable>();
-    private final List<Path> tempFiles = new ArrayList<Path>();
     private boolean bodyUsed;
     private boolean closed;
 
     HttpResponse(TransportResponse transportResponse, HttpConfig config, boolean ignoreStatus,
                  String finalUrl) {
+        this(transportResponse, config, ignoreStatus, finalUrl, null);
+    }
+
+    HttpResponse(TransportResponse transportResponse, HttpConfig config, boolean ignoreStatus,
+                 String finalUrl, Executor asyncExecutor) {
         if (transportResponse == null) {
             throw new IllegalArgumentException("transportResponse must not be null");
         }
@@ -62,12 +70,27 @@ public final class HttpResponse implements Closeable {
         this.config = config == null ? HttpConfig.defaults() : config;
         this.ignoreStatus = ignoreStatus;
         this.finalUrl = finalUrl;
+        this.asyncExecutor = asyncExecutor;
         this.status = transportResponse.getStatus();
         this.headers = transportResponse.getHeaders();
         MediaType parsed = MediaType.parse(this.headers.get("Content-Type"));
         this.mediaType = parsed;
         Charset cs = parsed == null ? null : parsed.getCharset();
         this.charset = cs == null ? StandardCharsets.UTF_8 : cs;
+    }
+
+    /**
+     * 构造一个合成响应（供拦截器短路/缓存/测试使用）
+     */
+    public static HttpResponse of(int status, HttpHeaders headers, InputStream body, String finalUrl) {
+        return of(status, headers, body, finalUrl, false);
+    }
+
+    public static HttpResponse of(int status, HttpHeaders headers, InputStream body, String finalUrl,
+                                  boolean ignoreStatus) {
+        InputStream actual = body == null ? new ByteArrayInputStream(new byte[0]) : body;
+        TransportResponse transportResponse = new TransportResponse(status, headers, actual);
+        return new HttpResponse(transportResponse, HttpConfig.defaults(), ignoreStatus, finalUrl, null);
     }
 
     public int getStatus() {
@@ -112,7 +135,7 @@ public final class HttpResponse implements Closeable {
     // ==================== 原始/缓冲流 ====================
 
     /**
-     * 默认阻塞读完响应体：<= 10MiB 返回内存流，超出溢写系统临时目录返回自动清理文件流
+     * 默认阻塞读完响应体：<= 10MiB 返回内存流，超出按 BodyStore 溢写临时文件返回自动清理流
      */
     public InputStream getBody() {
         return getBody(false, config.getBuffer().getDefaultMaxMemorySize(),
@@ -132,9 +155,9 @@ public final class HttpResponse implements Closeable {
     }
 
     /**
-     * @param async          true 返回原始流；false 阻塞读完
-     * @param maxMemorySize  阻塞模式下内存阈值（字节），超出溢写临时文件；0 表示全部溢写
-     * @param tempDirectory  临时目录，null 使用配置默认目录
+     * @param async         true 返回原始流；false 阻塞读完
+     * @param maxMemorySize 阻塞模式下内存阈值（字节），超出溢写临时文件；0 表示全部溢写
+     * @param tempDirectory 临时目录，null 使用配置默认目录
      */
     public InputStream getBody(boolean async, long maxMemorySize, Path tempDirectory) {
         validateMaxMemorySize(maxMemorySize);
@@ -279,10 +302,128 @@ public final class HttpResponse implements Closeable {
         }
     }
 
+    // ==================== 异步读取 ====================
+
+    public CompletableFuture<InputStream> getBodyAsync() {
+        return getBodyAsync(BodyReadOptions.defaults());
+    }
+
+    public CompletableFuture<InputStream> getBodyAsync(Executor executor) {
+        return getBodyAsync(BodyReadOptions.defaults(), executor);
+    }
+
+    public CompletableFuture<InputStream> getBodyAsync(BodyReadOptions options) {
+        return getBodyAsync(options, resolveAsyncExecutor(null));
+    }
+
+    public CompletableFuture<InputStream> getBodyAsync(final BodyReadOptions options, Executor executor) {
+        if (options == null) {
+            throw new IllegalArgumentException("options must not be null");
+        }
+        return runBodyAsync(new Callable<InputStream>() {
+            @Override
+            public InputStream call() {
+                return getBody(options);
+            }
+        }, executor);
+    }
+
+    public CompletableFuture<byte[]> getBodyAsBytesAsync() {
+        return getBodyAsBytesAsync(resolveAsyncExecutor(null));
+    }
+
+    public CompletableFuture<byte[]> getBodyAsBytesAsync(Executor executor) {
+        return runBodyAsync(new Callable<byte[]>() {
+            @Override
+            public byte[] call() {
+                return getBodyAsBytes();
+            }
+        }, executor);
+    }
+
+    public CompletableFuture<String> getBodyAsStringAsync() {
+        return getBodyAsStringAsync(charset);
+    }
+
+    public CompletableFuture<String> getBodyAsStringAsync(final Charset charset) {
+        return getBodyAsStringAsync(charset, resolveAsyncExecutor(null));
+    }
+
+    public CompletableFuture<String> getBodyAsStringAsync(final Charset charset, Executor executor) {
+        if (charset == null) {
+            throw new IllegalArgumentException("charset must not be null");
+        }
+        return runBodyAsync(new Callable<String>() {
+            @Override
+            public String call() {
+                return getBodyAsString(charset);
+            }
+        }, executor);
+    }
+
+    public <T> CompletableFuture<T> getBodyAsAsync(final BodyMapper<T> mapper) {
+        return getBodyAsAsync(mapper, resolveAsyncExecutor(null));
+    }
+
+    public <T> CompletableFuture<T> getBodyAsAsync(final BodyMapper<T> mapper, Executor executor) {
+        if (mapper == null) {
+            throw new IllegalArgumentException("mapper must not be null");
+        }
+        return runBodyAsync(new Callable<T>() {
+            @Override
+            public T call() {
+                return getBodyAs(mapper);
+            }
+        }, executor);
+    }
+
+    private <T> CompletableFuture<T> runBodyAsync(final Callable<T> task, Executor executor) {
+        final Executor actualExecutor = resolveAsyncExecutor(executor);
+        final CancellableFuture<T> future = new CancellableFuture<T>(null, new Runnable() {
+            @Override
+            public void run() {
+                close();
+            }
+        });
+        try {
+            actualExecutor.execute(new Runnable() {
+                @Override
+                public void run() {
+                    if (future.isCancelled()) {
+                        return;
+                    }
+                    try {
+                        T result = task.call();
+                        if (!future.complete(result)) {
+                            if (result instanceof InputStream) {
+                                closeQuietly((InputStream) result);
+                            }
+                        }
+                    } catch (Throwable t) {
+                        future.completeExceptionally(t);
+                    }
+                }
+            });
+        } catch (RuntimeException e) {
+            future.completeExceptionally(e);
+        }
+        return future;
+    }
+
+    private Executor resolveAsyncExecutor(Executor executor) {
+        if (executor != null) {
+            return executor;
+        }
+        if (asyncExecutor != null) {
+            return asyncExecutor;
+        }
+        return HttpClient.defaultClient().getAsyncExecutor();
+    }
+
     // ==================== 生命周期 ====================
 
     /**
-     * 释放响应流/连接并清理临时文件；幂等
+     * 释放响应流/连接并清理存储资源；幂等
      */
     @Override
     public synchronized void close() {
@@ -295,14 +436,6 @@ public final class HttpResponse implements Closeable {
         }
         resources.clear();
         transportResponse.close();
-        for (Path tempFile : tempFiles) {
-            try {
-                Files.deleteIfExists(tempFile);
-            } catch (IOException ignored) {
-                // best effort cleanup
-            }
-        }
-        tempFiles.clear();
     }
 
     @Override
@@ -346,14 +479,6 @@ public final class HttpResponse implements Closeable {
             }
         }
         transportResponse.close();
-        for (Path tempFile : tempFiles) {
-            try {
-                Files.deleteIfExists(tempFile);
-            } catch (IOException ignored) {
-                // ignore
-            }
-        }
-        tempFiles.clear();
     }
 
     // ==================== 内部实现 ====================
@@ -434,89 +559,33 @@ public final class HttpResponse implements Closeable {
             beginBody();
         }
         InputStream in = openDecodedStreamSafely();
-        ByteArrayOutputStream memory = null;
-        OutputStream fileOut = null;
-        Path tempFile = null;
-        boolean success = false;
+        StoredBody stored = null;
         try {
-            byte[] buffer = new byte[ioBufferSize()];
-            long total = 0;
-            int read;
-            while ((read = in.read(buffer)) != -1) {
-                if (fileOut == null) {
-                    if (total + read <= maxMemorySize) {
-                        if (memory == null) {
-                            long boundedMemory = Math.min(maxMemorySize, 64L * 1024L);
-                            int initial = (int) Math.min(initialCapacity(), Math.min(boundedMemory,
-                                    Integer.MAX_VALUE - 8L));
-                            memory = new ByteArrayOutputStream(Math.max(0, initial));
-                        }
-                        memory.write(buffer, 0, read);
-                    } else {
-                        tempFile = createTempFile(tempDirectory);
-                        fileOut = new BufferedOutputStream(Files.newOutputStream(tempFile), ioBufferSize());
-                        if (memory != null) {
-                            memory.writeTo(fileOut);
-                            memory = null;
-                        }
-                        fileOut.write(buffer, 0, read);
-                    }
-                } else {
-                    fileOut.write(buffer, 0, read);
-                }
-                total += read;
-            }
+            BodyStore store = config.getBuffer().getBodyStore();
+            BodyStoreContext context = new BodyStoreContext(maxMemorySize, tempDirectory, ioBufferSize());
+            stored = store.store(in, context);
             closeQuietly(in);
             in = null;
-            if (fileOut != null) {
-                fileOut.close();
-                fileOut = null;
-            }
-            if (tempFile == null) {
-                byte[] bytes = memory == null ? new byte[0] : memory.toByteArray();
-                success = true;
-                return new ByteArrayInputStream(bytes);
-            }
+            InputStream stream = stored.openStream();
+            CleanupInputStream cleanup = new CleanupInputStream(stream, stored);
             synchronized (this) {
                 if (closed) {
-                    throw new HttpBodyException("response has been closed while materializing body");
+                    closeQuietly(cleanup);
+                    throw new IllegalStateException("response has been closed");
                 }
-                tempFiles.add(tempFile);
-                InputStream fileIn = new BufferedInputStream(new FileInputStream(tempFile.toFile()),
-                        ioBufferSize());
-                AutoCleanupInputStream cleanupStream = new AutoCleanupInputStream(fileIn, tempFile);
-                resources.add(cleanupStream);
-                success = true;
-                return cleanupStream;
+                resources.add(cleanup);
             }
+            return cleanup;
         } catch (IOException e) {
+            if (stored != null) {
+                closeQuietly(stored);
+            }
             throw new HttpBodyException("failed to materialize response body: " + finalUrl, e);
         } finally {
-            if (!success) {
+            if (in != null) {
                 closeQuietly(in);
-                closeQuietly(fileOut);
-                if (tempFile != null) {
-                    try {
-                        Files.deleteIfExists(tempFile);
-                    } catch (IOException ignored) {
-                        // ignore
-                    }
-                }
             }
         }
-    }
-
-    private Path createTempFile(Path dir) throws IOException {
-        if (dir == null) {
-            dir = config.getBuffer().getTempDirectory();
-        }
-        if (!Files.exists(dir)) {
-            Files.createDirectories(dir);
-        }
-        if (!Files.isDirectory(dir)) {
-            throw new IOException("temp path is not a directory: " + dir);
-        }
-        return Files.createTempFile(dir, "tingfeng-http-", ".tmp");
     }
 
     private Path resolveTempDirectory(Path tempDirectory) {
@@ -577,28 +646,18 @@ public final class HttpResponse implements Closeable {
         }
     }
 
-    private static void closeQuietly(OutputStream out) {
-        if (out != null) {
-            try {
-                out.close();
-            } catch (IOException ignored) {
-                // ignore
-            }
-        }
-    }
-
     /**
-     * 临时文件流：关闭或读到 EOF 时自动删除临时文件
+     * 返回流包装：关闭或读到 EOF 时释放 StoredBody（例如删除临时文件）
      */
-    private static final class AutoCleanupInputStream extends InputStream {
+    private static final class CleanupInputStream extends InputStream {
 
         private final InputStream delegate;
-        private final Path tempFile;
+        private final StoredBody storedBody;
         private boolean closed;
 
-        private AutoCleanupInputStream(InputStream delegate, Path tempFile) {
+        private CleanupInputStream(InputStream delegate, StoredBody storedBody) {
             this.delegate = delegate;
-            this.tempFile = tempFile;
+            this.storedBody = storedBody;
         }
 
         @Override
@@ -655,11 +714,7 @@ public final class HttpResponse implements Closeable {
             } catch (IOException ignored) {
                 // ignore
             }
-            try {
-                Files.deleteIfExists(tempFile);
-            } catch (IOException ignored) {
-                // ignore
-            }
+            storedBody.close();
         }
     }
 }

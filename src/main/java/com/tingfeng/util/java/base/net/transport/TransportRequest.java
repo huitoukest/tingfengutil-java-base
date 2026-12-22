@@ -19,9 +19,15 @@ public final class TransportRequest {
     private final HttpHeaders headers;
     private final RequestBody body;
     private final HttpConfig config;
+    private final CancelToken cancelToken;
 
     public TransportRequest(HttpMethod method, URL url, HttpHeaders headers, RequestBody body,
                             HttpConfig config) {
+        this(method, url, headers, body, config, null);
+    }
+
+    public TransportRequest(HttpMethod method, URL url, HttpHeaders headers, RequestBody body,
+                            HttpConfig config, CancelToken cancelToken) {
         if (method == null) {
             throw new IllegalArgumentException("method must not be null");
         }
@@ -36,6 +42,7 @@ public final class TransportRequest {
         this.headers = headers == null ? HttpHeaders.empty() : headers;
         this.body = body;
         this.config = config;
+        this.cancelToken = cancelToken;
     }
 
     public HttpMethod getMethod() {
@@ -56,5 +63,9 @@ public final class TransportRequest {
 
     public HttpConfig getConfig() {
         return config;
+    }
+
+    public CancelToken getCancelToken() {
+        return cancelToken;
     }
 }

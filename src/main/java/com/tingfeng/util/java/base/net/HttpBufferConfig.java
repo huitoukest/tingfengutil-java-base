@@ -1,5 +1,8 @@
 package com.tingfeng.util.java.base.net;
 
+import com.tingfeng.util.java.base.net.body.BodyStore;
+import com.tingfeng.util.java.base.net.body.DefaultBodyStore;
+
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
@@ -18,12 +21,14 @@ public final class HttpBufferConfig {
     private final int ioBufferSize;
     private final long defaultMaxMemorySize;
     private final Path tempDirectory;
+    private final BodyStore bodyStore;
 
     private HttpBufferConfig(Builder builder) {
         this.ioBufferSize = builder.ioBufferSize;
         this.defaultMaxMemorySize = builder.defaultMaxMemorySize;
         this.tempDirectory = builder.tempDirectory == null
                 ? resolveDefaultTempDirectory() : builder.tempDirectory;
+        this.bodyStore = builder.bodyStore == null ? DefaultBodyStore.INSTANCE : builder.bodyStore;
         validate();
     }
 
@@ -33,6 +38,9 @@ public final class HttpBufferConfig {
         }
         if (defaultMaxMemorySize < 0) {
             throw new IllegalArgumentException("defaultMaxMemorySize 不能为负数: " + defaultMaxMemorySize);
+        }
+        if (bodyStore == null) {
+            throw new IllegalArgumentException("bodyStore 不能为 null");
         }
     }
 
@@ -76,7 +84,8 @@ public final class HttpBufferConfig {
         return builder()
                 .ioBufferSize(ioBufferSize)
                 .defaultMaxMemorySize(defaultMaxMemorySize)
-                .tempDirectory(tempDirectory);
+                .tempDirectory(tempDirectory)
+                .bodyStore(bodyStore);
     }
 
     public int getIoBufferSize() {
@@ -91,6 +100,10 @@ public final class HttpBufferConfig {
         return tempDirectory;
     }
 
+    public BodyStore getBodyStore() {
+        return bodyStore;
+    }
+
     /**
      * HTTP 缓冲配置构建器。
      */
@@ -99,6 +112,7 @@ public final class HttpBufferConfig {
         private int ioBufferSize = DEFAULT_IO_BUFFER_SIZE;
         private long defaultMaxMemorySize = DEFAULT_MAX_MEMORY_SIZE;
         private Path tempDirectory;
+        private BodyStore bodyStore = DefaultBodyStore.INSTANCE;
 
         private Builder() {
         }
@@ -121,6 +135,14 @@ public final class HttpBufferConfig {
          */
         public Builder tempDirectory(Path tempDirectory) {
             this.tempDirectory = tempDirectory;
+            return this;
+        }
+
+        public Builder bodyStore(BodyStore bodyStore) {
+            if (bodyStore == null) {
+                throw new IllegalArgumentException("bodyStore 不能为 null");
+            }
+            this.bodyStore = bodyStore;
             return this;
         }
 

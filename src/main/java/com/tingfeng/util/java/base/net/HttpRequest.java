@@ -2,6 +2,8 @@ package com.tingfeng.util.java.base.net;
 
 import java.io.File;
 import java.io.InputStream;
+import com.tingfeng.util.java.base.net.transport.CancelToken;
+
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -9,6 +11,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 
 /**
  * HTTP 请求构建器（链式调用，非线程安全，每次请求独立创建）
@@ -259,6 +263,21 @@ public final class HttpRequest {
         return this;
     }
 
+    public HttpRequest tlsHandshakeTimeout(int timeoutMs) {
+        configBuilder.tlsHandshakeTimeout(timeoutMs);
+        return this;
+    }
+
+    public HttpRequest writeTimeout(int timeoutMs) {
+        configBuilder.writeTimeout(timeoutMs);
+        return this;
+    }
+
+    public HttpRequest poolAcquireTimeout(long timeoutMs) {
+        configBuilder.poolAcquireTimeout(timeoutMs);
+        return this;
+    }
+
     public HttpRequest timeout(int connectTimeoutMs, int readTimeoutMs) {
         configBuilder.connectTimeout(connectTimeoutMs);
         configBuilder.readTimeout(readTimeoutMs);
@@ -290,13 +309,72 @@ public final class HttpRequest {
         return this;
     }
 
+    public HttpRequest retryPolicy(RetryPolicy retryPolicy) {
+        configBuilder.retryPolicy(retryPolicy);
+        return this;
+    }
+
+    public HttpRequest maxAttempts(int maxAttempts) {
+        configBuilder.maxAttempts(maxAttempts);
+        return this;
+    }
+
+    public HttpRequest requestSpoolConfig(RequestSpoolConfig spoolConfig) {
+        configBuilder.requestSpoolConfig(spoolConfig);
+        return this;
+    }
+
+    public HttpRequest requestSpool(boolean enabled) {
+        configBuilder.requestSpoolEnabled(enabled);
+        return this;
+    }
+
     // ==================== execute ====================
 
     /**
      * 执行请求并返回响应（任何 HTTP 状态都正常返回，不抛异常；传输失败抛 HttpException）
      */
     public HttpResponse execute() {
-        return HttpExecutor.execute(client, this);
+        return HttpExecutor.execute(client, this, null);
+    }
+
+    /**
+     * 异步执行请求：在工作线程中执行到拿到响应头/流后完成 future；取消 future 会中止底层连接
+     */
+    public CompletableFuture<HttpResponse> executeAsync() {
+        return executeAsync(client.getAsyncExecutor());
+    }
+
+    /**
+     * 异步执行请求：使用指定 Executor 执行
+     */
+    public CompletableFuture<HttpResponse> executeAsync(Executor executor) {
+        if (executor == null) {
+            throw new IllegalArgumentException("executor must not be null");
+        }
+        final CancelToken cancelToken = new CancelToken();
+        final CancellableFuture<HttpResponse> future = new CancellableFuture<HttpResponse>(cancelToken, null);
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                if (cancelToken.isCancelled()) {
+                    future.completeExceptionally(new HttpCancelledException("HTTP call cancelled"));
+                    return;
+                }
+                try {
+                    HttpResponse response = HttpExecutor.execute(client, HttpRequest.this, cancelToken);
+                    if (cancelToken.isCancelled()) {
+                        response.close();
+                        future.completeExceptionally(new HttpCancelledException("HTTP call cancelled"));
+                    } else if (!future.complete(response)) {
+                        response.close();
+                    }
+                } catch (Throwable t) {
+                    future.completeExceptionally(t);
+                }
+            }
+        });
+        return future;
     }
 
     // ==================== package-private accessors ====================

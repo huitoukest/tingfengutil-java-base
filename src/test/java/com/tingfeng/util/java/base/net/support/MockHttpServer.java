@@ -3,6 +3,12 @@ package com.tingfeng.util.java.base.net.support;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
+import com.sun.net.httpserver.HttpsConfigurator;
+import com.sun.net.httpserver.HttpsParameters;
+import com.sun.net.httpserver.HttpsServer;
+
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLParameters;
 
 import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
@@ -47,6 +53,8 @@ public class MockHttpServer implements Closeable {
 
     private final HttpServer server;
     private final Set<Integer> remotePorts = Collections.newSetFromMap(new ConcurrentHashMap<Integer, Boolean>());
+    private static final Map<String, java.util.concurrent.atomic.AtomicInteger> RETRY_COUNTERS =
+            new ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>();
 
     private MockHttpServer(HttpServer server) {
         this.server = server;
@@ -54,6 +62,28 @@ public class MockHttpServer implements Closeable {
 
     public static MockHttpServer start() throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
+        return configure(server);
+    }
+
+    /**
+     * 启动本地 HTTPS Mock 服务（随机端口）
+     */
+    public static MockHttpServer startHttps(SSLContext sslContext, final boolean needClientAuth)
+            throws IOException {
+        HttpsServer server = HttpsServer.create(new InetSocketAddress(0), 0);
+        server.setHttpsConfigurator(new HttpsConfigurator(sslContext) {
+            @Override
+            public void configure(HttpsParameters params) {
+                SSLContext context = getSSLContext();
+                SSLParameters sslParams = context.getDefaultSSLParameters();
+                sslParams.setNeedClientAuth(needClientAuth);
+                params.setSSLParameters(sslParams);
+            }
+        });
+        return configure(server);
+    }
+
+    private static MockHttpServer configure(HttpServer server) throws IOException {
         MockHttpServer mock = new MockHttpServer(server);
         mock.context("/echo", new Handler() {
             @Override
@@ -127,6 +157,24 @@ public class MockHttpServer implements Closeable {
                 handleJson(exchange);
             }
         });
+        mock.context("/retry", new Handler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                handleRetry(exchange);
+            }
+        });
+        mock.context("/cookie", new Handler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                handleCookie(exchange);
+            }
+        });
+        mock.context("/slow-body", new Handler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                handleSlowBody(exchange);
+            }
+        });
         server.start();
         return mock;
     }
@@ -153,6 +201,10 @@ public class MockHttpServer implements Closeable {
         return "http://127.0.0.1:" + getPort();
     }
 
+    public String getHttpsBaseUrl() {
+        return "https://localhost:" + getPort();
+    }
+
     public String getUrl(String path) {
         return getBaseUrl() + path;
     }
@@ -166,6 +218,10 @@ public class MockHttpServer implements Closeable {
 
     public void resetRemotePorts() {
         remotePorts.clear();
+    }
+
+    public static void resetRetryCounters() {
+        RETRY_COUNTERS.clear();
     }
 
     @Override
@@ -375,6 +431,97 @@ public class MockHttpServer implements Closeable {
         byte[] content = "{\"name\":\"张三\",\"age\":18}".getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
         writeResponse(exchange, 200, content);
+    }
+
+    private static void handleRetry(HttpExchange exchange) throws IOException {
+        byte[] requestBody = readAll(exchange.getRequestBody());
+        Map<String, String> params = parseQuery(exchange.getRequestURI().getRawQuery());
+        String key = params.containsKey("key") ? params.get("key") : "default";
+        int fail = params.containsKey("fail") ? Integer.parseInt(params.get("fail")) : 0;
+        int code = params.containsKey("code") ? Integer.parseInt(params.get("code")) : 503;
+        java.util.concurrent.atomic.AtomicInteger counter = RETRY_COUNTERS.get(key);
+        if (counter == null) {
+            java.util.concurrent.atomic.AtomicInteger created = new java.util.concurrent.atomic.AtomicInteger();
+            java.util.concurrent.atomic.AtomicInteger existing = RETRY_COUNTERS.putIfAbsent(key, created);
+            counter = existing == null ? created : existing;
+        }
+        int attempt = counter.incrementAndGet();
+        exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
+        if (attempt <= fail) {
+            if (params.containsKey("retryAfter")) {
+                exchange.getResponseHeaders().set("Retry-After", params.get("retryAfter"));
+            }
+            writeResponse(exchange, code, ("retry-fail-" + attempt).getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        String body = "retry-ok-" + attempt + "|body=" + new String(requestBody, StandardCharsets.UTF_8)
+                + "|method=" + exchange.getRequestMethod();
+        writeResponse(exchange, 200, body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void handleCookie(HttpExchange exchange) throws IOException {
+        readAll(exchange.getRequestBody());
+        String path = exchange.getRequestURI().getPath();
+        if (path.endsWith("/set")) {
+            exchange.getResponseHeaders().add("Set-Cookie", "sid=abc; Path=/; HttpOnly");
+            exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
+            writeResponse(exchange, 200, "cookie-set".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+        if (path.endsWith("/redirect")) {
+            exchange.getResponseHeaders().add("Set-Cookie", "r=fromredirect; Path=/");
+            exchange.getResponseHeaders().set("Location", "/echo?from=cookie");
+            exchange.sendResponseHeaders(302, -1);
+            return;
+        }
+        exchange.sendResponseHeaders(404, -1);
+    }
+
+    private static void handleSlowBody(HttpExchange exchange) throws IOException {
+        Map<String, String> params = parseQuery(exchange.getRequestURI().getRawQuery());
+        int size = params.containsKey("size") ? Integer.parseInt(params.get("size")) : 65536;
+        long delay = params.containsKey("delay") ? Long.parseLong(params.get("delay")) : 20L;
+        exchange.getResponseHeaders().set("Content-Type", "application/octet-stream");
+        exchange.sendResponseHeaders(200, size);
+        OutputStream output = exchange.getResponseBody();
+        byte[] chunk = new byte[1024];
+        int written = 0;
+        try {
+            while (written < size) {
+                int len = Math.min(chunk.length, size - written);
+                for (int i = 0; i < len; i++) {
+                    chunk[i] = (byte) ((written + i) % 251);
+                }
+                output.write(chunk, 0, len);
+                output.flush();
+                written += len;
+                if (delay > 0 && written < size) {
+                    try {
+                        Thread.sleep(delay);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            }
+        } finally {
+            output.close();
+        }
+    }
+
+    private static Map<String, String> parseQuery(String query) {
+        Map<String, String> params = new java.util.LinkedHashMap<String, String>();
+        if (query == null || query.length() == 0) {
+            return params;
+        }
+        for (String pair : query.split("&")) {
+            int eq = pair.indexOf('=');
+            if (eq <= 0) {
+                continue;
+            }
+            params.put(pair.substring(0, eq), pair.substring(eq + 1));
+        }
+        return params;
     }
 
     private static void writeAndFlush(OutputStream output, String text) throws IOException {

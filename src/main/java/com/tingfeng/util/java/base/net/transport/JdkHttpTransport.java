@@ -1,5 +1,6 @@
 package com.tingfeng.util.java.base.net.transport;
 
+import com.tingfeng.util.java.base.net.HttpCancelledException;
 import com.tingfeng.util.java.base.net.HttpConfig;
 import com.tingfeng.util.java.base.net.HttpHeaders;
 import com.tingfeng.util.java.base.net.HttpTimeoutException;
@@ -59,10 +60,15 @@ public final class JdkHttpTransport implements HttpTransport {
     public TransportResponse execute(TransportRequest request) throws IOException {
         final URL url = request.getUrl();
         final HttpConfig config = request.getConfig();
+        final CancelToken cancelToken = request.getCancelToken();
         HttpURLConnection connection = null;
         ScheduledFuture<?> watchdogFuture = null;
+        CancelToken.Registration cancelRegistration = null;
         final AtomicBoolean timedOut = new AtomicBoolean(false);
         try {
+            if (cancelToken != null && cancelToken.isCancelled()) {
+                throw new HttpCancelledException("HTTP call cancelled: " + url);
+            }
             URLConnection opened = config.getProxy() == null
                     ? url.openConnection()
                     : url.openConnection(config.getProxy());
@@ -74,6 +80,19 @@ public final class JdkHttpTransport implements HttpTransport {
             connection.setUseCaches(false);
             connection.setConnectTimeout(config.getTimeouts().getConnectTimeout());
             connection.setReadTimeout(config.getTimeouts().getReadTimeout());
+            if (cancelToken != null) {
+                final HttpURLConnection target = connection;
+                cancelRegistration = cancelToken.onCancel(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            target.disconnect();
+                        } catch (Throwable ignored) {
+                            // best effort abort
+                        }
+                    }
+                });
+            }
 
             if (connection instanceof HttpsURLConnection) {
                 configureTls((HttpsURLConnection) connection, config.getTls());
@@ -129,10 +148,16 @@ public final class JdkHttpTransport implements HttpTransport {
             try {
                 status = connection.getResponseCode();
             } catch (IOException e) {
+                if (cancelToken != null && cancelToken.isCancelled()) {
+                    throw new HttpCancelledException("HTTP call cancelled: " + url, e);
+                }
                 if (timedOut.get()) {
                     throw new HttpTimeoutException("HTTP call timeout after " + callTimeout + " ms: " + url, e);
                 }
                 throw e;
+            }
+            if (cancelToken != null && cancelToken.isCancelled()) {
+                throw new HttpCancelledException("HTTP call cancelled: " + url);
             }
             if (timedOut.get()) {
                 throw new HttpTimeoutException("HTTP call timeout after " + callTimeout + " ms: " + url);
@@ -146,6 +171,9 @@ public final class JdkHttpTransport implements HttpTransport {
             try {
                 rawStream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
             } catch (IOException e) {
+                if (cancelToken != null && cancelToken.isCancelled()) {
+                    throw new HttpCancelledException("HTTP call cancelled: " + url, e);
+                }
                 if (timedOut.get()) {
                     throw new HttpTimeoutException("HTTP call timeout after " + callTimeout + " ms: " + url, e);
                 }
@@ -154,6 +182,9 @@ public final class JdkHttpTransport implements HttpTransport {
             if (rawStream == null) {
                 // 无响应体（如某些错误响应/204）：主动释放连接
                 cancel(watchdogFuture);
+                if (cancelRegistration != null) {
+                    cancelRegistration.close();
+                }
                 try {
                     connection.disconnect();
                 } catch (Throwable ignored) {
@@ -163,17 +194,26 @@ public final class JdkHttpTransport implements HttpTransport {
             }
             long contentLength = parseContentLength(headers.get("Content-Length"));
             ManagedInputStream managed = new ManagedInputStream(rawStream, connection, timedOut,
-                    watchdogFuture, config.isKeepAlive(), contentLength);
+                    watchdogFuture, config.isKeepAlive(), contentLength, cancelToken, cancelRegistration);
             return new TransportResponse(status, headers, managed);
         } catch (IOException e) {
             cancel(watchdogFuture);
+            if (cancelRegistration != null) {
+                cancelRegistration.close();
+            }
             disconnectQuietly(connection);
+            if (cancelToken != null && cancelToken.isCancelled()) {
+                throw new HttpCancelledException("HTTP call cancelled: " + url, e);
+            }
             if (timedOut.get()) {
                 throw new HttpTimeoutException("HTTP call timeout: " + url, e);
             }
             throw e;
         } catch (RuntimeException e) {
             cancel(watchdogFuture);
+            if (cancelRegistration != null) {
+                cancelRegistration.close();
+            }
             disconnectQuietly(connection);
             throw e;
         }
@@ -207,10 +247,7 @@ public final class JdkHttpTransport implements HttpTransport {
         if (tls == null) {
             return;
         }
-        SSLSocketFactory factory = tls.getSslSocketFactory();
-        if (factory == null && tls.getSslContext() != null) {
-            factory = tls.getSslContext().getSocketFactory();
-        }
+        SSLSocketFactory factory = tls.resolveSocketFactory();
         String[] protocols = tls.getProtocols();
         String[] cipherSuites = tls.getCipherSuites();
         boolean hasProtocols = protocols != null && protocols.length > 0;
@@ -269,6 +306,8 @@ public final class JdkHttpTransport implements HttpTransport {
         private final ScheduledFuture<?> watchdogFuture;
         private final boolean keepAlive;
         private final long contentLength;
+        private final CancelToken cancelToken;
+        private final CancelToken.Registration cancelRegistration;
         private long bytesRead;
         private boolean eof;
         private boolean failed;
@@ -276,19 +315,26 @@ public final class JdkHttpTransport implements HttpTransport {
 
         private ManagedInputStream(InputStream delegate, HttpURLConnection connection,
                                    AtomicBoolean timedOut, ScheduledFuture<?> watchdogFuture,
-                                   boolean keepAlive, long contentLength) {
+                                   boolean keepAlive, long contentLength,
+                                   CancelToken cancelToken, CancelToken.Registration cancelRegistration) {
             this.delegate = delegate;
             this.connection = connection;
             this.timedOut = timedOut;
             this.watchdogFuture = watchdogFuture;
             this.keepAlive = keepAlive;
             this.contentLength = contentLength;
+            this.cancelToken = cancelToken;
+            this.cancelRegistration = cancelRegistration;
             this.eof = contentLength == 0L;
         }
 
         @Override
         public int read() throws IOException {
             checkOpen();
+            if (cancelToken != null && cancelToken.isCancelled()) {
+                failed = true;
+                throw new IOException("HTTP call cancelled while reading response body");
+            }
             try {
                 int result = delegate.read();
                 if (result == -1) {
@@ -300,6 +346,9 @@ public final class JdkHttpTransport implements HttpTransport {
                 return result;
             } catch (IOException e) {
                 failed = true;
+                if (cancelToken != null && cancelToken.isCancelled()) {
+                    throw new IOException("HTTP call cancelled while reading response body", e);
+                }
                 if (timedOut != null && timedOut.get()) {
                     throw new IOException("HTTP call timeout while reading response body", e);
                 }
@@ -310,6 +359,10 @@ public final class JdkHttpTransport implements HttpTransport {
         @Override
         public int read(byte[] b, int off, int len) throws IOException {
             checkOpen();
+            if (cancelToken != null && cancelToken.isCancelled()) {
+                failed = true;
+                throw new IOException("HTTP call cancelled while reading response body");
+            }
             try {
                 int result = delegate.read(b, off, len);
                 if (result == -1) {
@@ -321,6 +374,9 @@ public final class JdkHttpTransport implements HttpTransport {
                 return result;
             } catch (IOException e) {
                 failed = true;
+                if (cancelToken != null && cancelToken.isCancelled()) {
+                    throw new IOException("HTTP call cancelled while reading response body", e);
+                }
                 if (timedOut != null && timedOut.get()) {
                     throw new IOException("HTTP call timeout while reading response body", e);
                 }
@@ -353,6 +409,9 @@ public final class JdkHttpTransport implements HttpTransport {
             }
             closed = true;
             cancel(watchdogFuture);
+            if (cancelRegistration != null) {
+                cancelRegistration.close();
+            }
             IOException failure = null;
             try {
                 delegate.close();

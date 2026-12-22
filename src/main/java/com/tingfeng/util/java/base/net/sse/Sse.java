@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 
 /**
  * SSE 应用层门面：把核心 HTTP 响应体映射为流式 SSE 事件
@@ -53,5 +55,20 @@ public final class Sse {
      */
     public static SseResult read(HttpResponse response, SseCallback callback) {
         return response.getBodyAs(mapper(callback));
+    }
+
+    /**
+     * 异步消费 SSE 响应（在工作线程中阻塞解析，返回解析结果；取消 future 会关闭响应流）
+     */
+    public static CompletableFuture<SseResult> subscribeAsync(HttpResponse response, SseCallback callback) {
+        return response.getBodyAsAsync(mapper(callback));
+    }
+
+    /**
+     * 异步消费 SSE 响应（使用指定 Executor）
+     */
+    public static CompletableFuture<SseResult> subscribeAsync(HttpResponse response, SseCallback callback,
+                                                              Executor executor) {
+        return response.getBodyAsAsync(mapper(callback), executor);
     }
 }

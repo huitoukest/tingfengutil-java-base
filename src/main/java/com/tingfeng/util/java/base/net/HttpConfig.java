@@ -21,6 +21,8 @@ public final class HttpConfig {
     private final boolean autoDecompress;
     private final boolean ignoreStatus;
     private final Proxy proxy;
+    private final RetryPolicy retryPolicy;
+    private final RequestSpoolConfig requestSpoolConfig;
 
     private HttpConfig(Builder builder) {
         HttpTimeouts builtTimeouts = builder.timeoutsBuilder == null
@@ -51,6 +53,8 @@ public final class HttpConfig {
         this.autoDecompress = builder.autoDecompress;
         this.ignoreStatus = builder.ignoreStatus;
         this.proxy = builder.proxy;
+        this.retryPolicy = builder.retryPolicyBuilder.build();
+        this.requestSpoolConfig = builder.requestSpoolConfigBuilder.build();
     }
 
     /**
@@ -86,6 +90,8 @@ public final class HttpConfig {
         builder.autoDecompress = autoDecompress;
         builder.ignoreStatus = ignoreStatus;
         builder.proxy = proxy;
+        builder.retryPolicyBuilder = retryPolicy.toBuilder();
+        builder.requestSpoolConfigBuilder = requestSpoolConfig.toBuilder();
         return builder;
     }
 
@@ -121,6 +127,14 @@ public final class HttpConfig {
         return proxy;
     }
 
+    public RetryPolicy getRetryPolicy() {
+        return retryPolicy;
+    }
+
+    public RequestSpoolConfig getRequestSpoolConfig() {
+        return requestSpoolConfig;
+    }
+
     /**
      * HTTP 配置构建器，支持直接设置子配置或其便捷委托方法。
      */
@@ -134,6 +148,8 @@ public final class HttpConfig {
         private boolean autoDecompress = true;
         private boolean ignoreStatus = false;
         private Proxy proxy;
+        private RetryPolicy.Builder retryPolicyBuilder = RetryPolicy.builder();
+        private RequestSpoolConfig.Builder requestSpoolConfigBuilder = RequestSpoolConfig.builder();
 
         private Builder() {
         }
@@ -190,6 +206,32 @@ public final class HttpConfig {
             return this;
         }
 
+        public Builder retryPolicy(RetryPolicy retryPolicy) {
+            if (retryPolicy == null) {
+                throw new IllegalArgumentException("retryPolicy must not be null");
+            }
+            this.retryPolicyBuilder = retryPolicy.toBuilder();
+            return this;
+        }
+
+        public Builder requestSpoolConfig(RequestSpoolConfig requestSpoolConfig) {
+            if (requestSpoolConfig == null) {
+                throw new IllegalArgumentException("requestSpoolConfig must not be null");
+            }
+            this.requestSpoolConfigBuilder = requestSpoolConfig.toBuilder();
+            return this;
+        }
+
+        public Builder maxAttempts(int maxAttempts) {
+            this.retryPolicyBuilder.maxAttempts(maxAttempts);
+            return this;
+        }
+
+        public Builder requestSpoolEnabled(boolean enabled) {
+            this.requestSpoolConfigBuilder.enabled(enabled);
+            return this;
+        }
+
         public Builder connectTimeout(int connectTimeout) {
             this.timeoutsBuilder.connectTimeout(connectTimeout);
             return this;
@@ -202,6 +244,21 @@ public final class HttpConfig {
 
         public Builder callTimeout(long callTimeout) {
             this.timeoutsBuilder.callTimeout(callTimeout);
+            return this;
+        }
+
+        public Builder tlsHandshakeTimeout(int tlsHandshakeTimeout) {
+            this.timeoutsBuilder.tlsHandshakeTimeout(tlsHandshakeTimeout);
+            return this;
+        }
+
+        public Builder writeTimeout(int writeTimeout) {
+            this.timeoutsBuilder.writeTimeout(writeTimeout);
+            return this;
+        }
+
+        public Builder poolAcquireTimeout(long poolAcquireTimeout) {
+            this.timeoutsBuilder.poolAcquireTimeout(poolAcquireTimeout);
             return this;
         }
 
@@ -237,6 +294,11 @@ public final class HttpConfig {
 
         public Builder tempDirectory(Path tempDirectory) {
             this.bufferBuilder.tempDirectory(tempDirectory);
+            return this;
+        }
+
+        public Builder bodyStore(com.tingfeng.util.java.base.net.body.BodyStore bodyStore) {
+            this.bufferBuilder.bodyStore(bodyStore);
             return this;
         }
 

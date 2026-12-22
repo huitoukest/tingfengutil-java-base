@@ -3,6 +3,9 @@ package com.tingfeng.util.java.base.net;
 import javax.net.ssl.HostnameVerifier;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocketFactory;
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * HTTP TLS/SSL 配置，不可变对象，通过 Builder 构造。
@@ -11,6 +14,9 @@ import javax.net.ssl.SSLSocketFactory;
  * @author huitoukest
  */
 public final class HttpTlsConfig {
+
+    private static final Map<SSLContext, SSLSocketFactory> CONTEXT_FACTORY_CACHE =
+            Collections.synchronizedMap(new WeakHashMap<SSLContext, SSLSocketFactory>());
 
     private final SSLContext sslContext;
     private final SSLSocketFactory sslSocketFactory;
@@ -74,6 +80,27 @@ public final class HttpTlsConfig {
 
     public SSLSocketFactory getSslSocketFactory() {
         return sslSocketFactory;
+    }
+
+    /**
+     * 解析实际使用的 SSLSocketFactory：优先显式 sslSocketFactory，否则使用按 SSLContext 缓存的工厂
+     * （SSLContext.getSocketFactory() 每次调用可能返回新实例，缓存以保证 JDK keep-alive 复用）
+     */
+    public SSLSocketFactory resolveSocketFactory() {
+        if (sslSocketFactory != null) {
+            return sslSocketFactory;
+        }
+        if (sslContext == null) {
+            return null;
+        }
+        synchronized (CONTEXT_FACTORY_CACHE) {
+            SSLSocketFactory factory = CONTEXT_FACTORY_CACHE.get(sslContext);
+            if (factory == null) {
+                factory = sslContext.getSocketFactory();
+                CONTEXT_FACTORY_CACHE.put(sslContext, factory);
+            }
+            return factory;
+        }
     }
 
     /**
