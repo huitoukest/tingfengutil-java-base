@@ -1,6 +1,7 @@
 package com.tingfeng.util.java.base.net.support;
 
 import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 
 import java.io.ByteArrayOutputStream;
@@ -9,78 +10,162 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.DeflaterOutputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * 本地 Mock HTTP 服务测试基座（基于 JDK 自带 com.sun.net.httpserver，零第三方依赖）
+ * 本地 Mock HTTP 服务测试基座（JDK 自带 com.sun.net.httpserver，零第三方依赖）
  *
- * 场景路由（前缀匹配）：
- * - /echo              回显请求 method/headers/body，响应格式 method={m}、body={b}、header-{k}={v} 逐行
- * - /redirect/302、/redirect/307  返回 302/307 并携带 Location=/echo?from=redirect
- * - /gzip              返回 GZIP 压缩响应（Content-Encoding: gzip）
- * - /status/{code}     返回指定状态码（支持 500/404/204 等，204 无响应体）
- * - /slow?delay={ms}   延迟指定毫秒后响应，用于超时测试，默认 5000ms
- * - /binary            返回固定二进制响应（0-255 递增字节序列）
+ * 场景路由：
+ * - /echo                 回显 method/uri/body/headers
+ * - /gzip                 gzip 响应（Content-Encoding: gzip）
+ * - /deflate              deflate 响应（Content-Encoding: deflate）
+ * - /redirect/302|303|307 重定向到 /echo?from=redirect
+ * - /redirect/loop        重定向循环
+ * - /redirect/cross       跨源（localhost）重定向到 /echo?from=cross
+ * - /status/{code}        指定状态码
+ * - /slow?delay={ms}      延迟响应
+ * - /binary               0-255 字节序列
+ * - /large?size={bytes}   指定大小二进制流
+ * - /charset/gbk          GBK 中文文本（Content-Type 带 charset）
+ * - /lines                多行文本（混合换行）
+ * - /sse?count={n}&delay={ms} 分块延迟输出 SSE 事件
  *
- * 随机端口绑定（port=0），close 时释放，测试离线可跑。
+ * 记录每次请求的 client remote port，用于断言连接复用。
  *
  * @author huitoukest
  */
 public class MockHttpServer implements Closeable {
 
     private final HttpServer server;
+    private final Set<Integer> remotePorts = Collections.newSetFromMap(new ConcurrentHashMap<Integer, Boolean>());
 
     private MockHttpServer(HttpServer server) {
         this.server = server;
     }
 
-    /**
-     * 启动 Mock 服务（随机端口）
-     *
-     * @return Mock 服务实例
-     * @throws IOException 端口绑定失败
-     */
     public static MockHttpServer start() throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
-        server.createContext("/echo", MockHttpServer::handleEcho);
-        server.createContext("/redirect", MockHttpServer::handleRedirect);
-        server.createContext("/gzip", MockHttpServer::handleGzip);
-        server.createContext("/status", MockHttpServer::handleStatus);
-        server.createContext("/slow", MockHttpServer::handleSlow);
-        server.createContext("/binary", MockHttpServer::handleBinary);
+        MockHttpServer mock = new MockHttpServer(server);
+        mock.context("/echo", new Handler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                handleEcho(exchange);
+            }
+        });
+        mock.context("/redirect", new Handler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                handleRedirect(exchange);
+            }
+        });
+        mock.context("/gzip", new Handler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                handleGzip(exchange);
+            }
+        });
+        mock.context("/deflate", new Handler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                handleDeflate(exchange);
+            }
+        });
+        mock.context("/status", new Handler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                handleStatus(exchange);
+            }
+        });
+        mock.context("/slow", new Handler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                handleSlow(exchange);
+            }
+        });
+        mock.context("/binary", new Handler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                handleBinary(exchange);
+            }
+        });
+        mock.context("/large", new Handler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                handleLarge(exchange);
+            }
+        });
+        mock.context("/charset", new Handler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                handleCharset(exchange);
+            }
+        });
+        mock.context("/lines", new Handler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                handleLines(exchange);
+            }
+        });
+        mock.context("/sse", new Handler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                handleSse(exchange);
+            }
+        });
+        mock.context("/json", new Handler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                handleJson(exchange);
+            }
+        });
         server.start();
-        return new MockHttpServer(server);
+        return mock;
     }
 
-    /**
-     * 获取监听端口
-     *
-     * @return 端口号
-     */
+    private void context(String path, final Handler handler) {
+        server.createContext(path, new HttpHandler() {
+            @Override
+            public void handle(HttpExchange exchange) throws IOException {
+                remotePorts.add(exchange.getRemoteAddress().getPort());
+                try {
+                    handler.handle(exchange);
+                } finally {
+                    exchange.close();
+                }
+            }
+        });
+    }
+
     public int getPort() {
         return server.getAddress().getPort();
     }
 
-    /**
-     * 获取基础地址，形如 http://127.0.0.1:{port}
-     *
-     * @return 基础地址
-     */
     public String getBaseUrl() {
         return "http://127.0.0.1:" + getPort();
     }
 
-    /**
-     * 获取指定路径的完整地址
-     *
-     * @param path 以 / 开头的路径
-     * @return 完整地址
-     */
     public String getUrl(String path) {
         return getBaseUrl() + path;
+    }
+
+    /**
+     * 返回已观察到的客户端 remote port 快照
+     */
+    public Set<Integer> getRemotePorts() {
+        return new HashSet<Integer>(remotePorts);
+    }
+
+    public void resetRemotePorts() {
+        remotePorts.clear();
     }
 
     @Override
@@ -88,14 +173,20 @@ public class MockHttpServer implements Closeable {
         server.stop(0);
     }
 
-    /**
-     * 回显场景：响应 method/body/headers，供请求参数透传断言
-     */
+    private interface Handler {
+        void handle(HttpExchange exchange) throws IOException;
+    }
+
     private static void handleEcho(HttpExchange exchange) throws IOException {
-        String method = exchange.getRequestMethod();
         byte[] requestBody = readAll(exchange.getRequestBody());
+        if ("HEAD".equalsIgnoreCase(exchange.getRequestMethod())) {
+            exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
+            exchange.sendResponseHeaders(200, -1);
+            return;
+        }
         StringBuilder response = new StringBuilder();
-        response.append("method=").append(method).append('\n');
+        response.append("method=").append(exchange.getRequestMethod()).append('\n');
+        response.append("uri=").append(exchange.getRequestURI().toString()).append('\n');
         response.append("body=").append(new String(requestBody, StandardCharsets.UTF_8)).append('\n');
         for (Map.Entry<String, List<String>> header : exchange.getRequestHeaders().entrySet()) {
             response.append("header-").append(header.getKey()).append('=').append(header.getValue()).append('\n');
@@ -104,21 +195,58 @@ public class MockHttpServer implements Closeable {
         writeResponse(exchange, 200, response.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    /**
-     * 重定向场景：/redirect/302 返回 302，/redirect/307 返回 307，Location 指向 /echo
-     */
     private static void handleRedirect(HttpExchange exchange) throws IOException {
+        // 读取请求体，避免服务端在客户端仍在写 chunked body 时提前关闭导致连接重置
+        readAll(exchange.getRequestBody());
+        String path = exchange.getRequestURI().getPath();
+        if (path.endsWith("/loop")) {
+            exchange.getResponseHeaders().set("Location", "/redirect/loop");
+            exchange.sendResponseHeaders(302, -1);
+            return;
+        }
+        if (path.endsWith("/cross")) {
+            exchange.getResponseHeaders().set("Location",
+                    "http://localhost:" + exchange.getLocalAddress().getPort() + "/echo?from=cross");
+            exchange.sendResponseHeaders(302, -1);
+            return;
+        }
+        if (path.endsWith("/custom")) {
+            String query = exchange.getRequestURI().getRawQuery();
+            int code = 302;
+            String location = null;
+            if (query != null) {
+                for (String pair : query.split("&")) {
+                    int eq = pair.indexOf('=');
+                    if (eq <= 0) {
+                        continue;
+                    }
+                    String key = pair.substring(0, eq);
+                    String value = java.net.URLDecoder.decode(pair.substring(eq + 1), "UTF-8");
+                    if ("code".equals(key)) {
+                        code = Integer.parseInt(value);
+                    } else if ("location".equals(key)) {
+                        location = value;
+                    }
+                }
+            }
+            if (location != null) {
+                exchange.getResponseHeaders().set("Location", location);
+                exchange.sendResponseHeaders(code, -1);
+                return;
+            }
+        }
         String host = exchange.getRequestHeaders().getFirst("Host");
         String location = "http://" + host + "/echo?from=redirect";
         exchange.getResponseHeaders().set("Location", location);
-        int code = exchange.getRequestURI().getPath().endsWith("/307") ? 307 : 302;
+        int code = 302;
+        if (path.endsWith("/307")) {
+            code = 307;
+        } else if (path.endsWith("/303")) {
+            code = 303;
+        }
         exchange.sendResponseHeaders(code, -1);
-        exchange.close();
     }
 
-    /**
-     * gzip 场景：返回 GZIP 压缩的固定内容
-     */
     private static void handleGzip(HttpExchange exchange) throws IOException {
         byte[] content = "gzip-response-content".getBytes(StandardCharsets.UTF_8);
         byte[] gzipBytes = gzip(content);
@@ -127,24 +255,28 @@ public class MockHttpServer implements Closeable {
         writeResponse(exchange, 200, gzipBytes);
     }
 
-    /**
-     * 状态码场景：/status/{code} 返回指定状态码，204 无响应体
-     */
+    private static void handleDeflate(HttpExchange exchange) throws IOException {
+        byte[] content = "deflate-response-content".getBytes(StandardCharsets.UTF_8);
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        DeflaterOutputStream deflater = new DeflaterOutputStream(output);
+        deflater.write(content);
+        deflater.close();
+        exchange.getResponseHeaders().set("Content-Encoding", "deflate");
+        exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
+        writeResponse(exchange, 200, output.toByteArray());
+    }
+
     private static void handleStatus(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
         int code = Integer.parseInt(path.substring(path.lastIndexOf('/') + 1));
-        if (code == 204) {
-            exchange.sendResponseHeaders(204, -1);
-            exchange.close();
+        if (code == 204 || code == 304) {
+            exchange.sendResponseHeaders(code, -1);
             return;
         }
         byte[] content = ("status-" + code).getBytes(StandardCharsets.UTF_8);
         writeResponse(exchange, code, content);
     }
 
-    /**
-     * 慢响应场景：/slow?delay={ms} 延迟后返回，用于超时测试
-     */
     private static void handleSlow(HttpExchange exchange) throws IOException {
         String query = exchange.getRequestURI().getQuery();
         int delay = 5000;
@@ -160,9 +292,6 @@ public class MockHttpServer implements Closeable {
         writeResponse(exchange, 200, content);
     }
 
-    /**
-     * 二进制场景：返回 0-255 递增字节序列，供二进制往返断言
-     */
     private static void handleBinary(HttpExchange exchange) throws IOException {
         byte[] content = new byte[256];
         for (int i = 0; i < content.length; i++) {
@@ -172,11 +301,92 @@ public class MockHttpServer implements Closeable {
         writeResponse(exchange, 200, content);
     }
 
+    private static void handleLarge(HttpExchange exchange) throws IOException {
+        int size = 1024;
+        String query = exchange.getRequestURI().getQuery();
+        if (query != null && query.startsWith("size=")) {
+            size = Integer.parseInt(query.substring("size=".length()));
+        }
+        exchange.getResponseHeaders().set("Content-Type", "application/octet-stream");
+        exchange.sendResponseHeaders(200, size);
+        OutputStream output = exchange.getResponseBody();
+        byte[] chunk = new byte[8192];
+        int written = 0;
+        while (written < size) {
+            int len = Math.min(chunk.length, size - written);
+            for (int i = 0; i < len; i++) {
+                chunk[i] = (byte) ((written + i) % 251);
+            }
+            output.write(chunk, 0, len);
+            written += len;
+        }
+        output.flush();
+    }
+
+    private static void handleCharset(HttpExchange exchange) throws IOException {
+        byte[] content = "中文内容".getBytes(Charset.forName("GBK"));
+        exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=GBK");
+        writeResponse(exchange, 200, content);
+    }
+
+    private static void handleLines(HttpExchange exchange) throws IOException {
+        byte[] content = "line1\r\nline2\nline3\rline4\n".getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
+        writeResponse(exchange, 200, content);
+    }
+
+    private static void handleSse(HttpExchange exchange) throws IOException {
+        int count = 3;
+        long delay = 20;
+        String query = exchange.getRequestURI().getQuery();
+        if (query != null) {
+            for (String pair : query.split("&")) {
+                if (pair.startsWith("count=")) {
+                    count = Integer.parseInt(pair.substring("count=".length()));
+                } else if (pair.startsWith("delay=")) {
+                    delay = Long.parseLong(pair.substring("delay=".length()));
+                }
+            }
+        }
+        exchange.getResponseHeaders().set("Content-Type", "text/event-stream; charset=UTF-8");
+        exchange.getResponseHeaders().set("Cache-Control", "no-cache");
+        exchange.sendResponseHeaders(200, 0);
+        OutputStream output = exchange.getResponseBody();
+        try {
+            writeAndFlush(output, ": keepalive\n\n");
+            for (int i = 0; i < count; i++) {
+                if (delay > 0) {
+                    try {
+                        Thread.sleep(delay);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                String event = "event: message\nid: " + i + "\ndata: chunk-" + i + "\n\n";
+                writeAndFlush(output, event);
+            }
+            writeAndFlush(output, "data: [DONE]\n\n");
+        } finally {
+            output.close();
+        }
+    }
+
+    private static void handleJson(HttpExchange exchange) throws IOException {
+        byte[] content = "{\"name\":\"张三\",\"age\":18}".getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+        writeResponse(exchange, 200, content);
+    }
+
+    private static void writeAndFlush(OutputStream output, String text) throws IOException {
+        output.write(text.getBytes(StandardCharsets.UTF_8));
+        output.flush();
+    }
+
     private static void writeResponse(HttpExchange exchange, int code, byte[] body) throws IOException {
         exchange.sendResponseHeaders(code, body.length);
-        try (OutputStream output = exchange.getResponseBody()) {
-            output.write(body);
-        }
+        OutputStream output = exchange.getResponseBody();
+        output.write(body);
+        output.close();
     }
 
     private static byte[] readAll(InputStream input) throws IOException {
@@ -191,9 +401,9 @@ public class MockHttpServer implements Closeable {
 
     private static byte[] gzip(byte[] data) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        try (GZIPOutputStream gzip = new GZIPOutputStream(output)) {
-            gzip.write(data);
-        }
+        GZIPOutputStream gzip = new GZIPOutputStream(output);
+        gzip.write(data);
+        gzip.close();
         return output.toByteArray();
     }
 }

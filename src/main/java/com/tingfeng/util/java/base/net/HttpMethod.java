@@ -1,10 +1,10 @@
-package com.tingfeng.util.java.base.net.base;
+package com.tingfeng.util.java.base.net;
 
 /**
  * HTTP 请求方法枚举
  *
- * - 仅含 JDK 8 HttpURLConnection.setRequestMethod 白名单支持的方法（GET/POST/HEAD/OPTIONS/PUT/DELETE/TRACE）
- * - PATCH 不在白名单内，直接调用将抛 ProtocolException；需要 PATCH 语义时请使用 POST + X-HTTP-Method-Override 约定
+ * 仅包含 JDK 8 {@code HttpURLConnection.setRequestMethod} 白名单支持的方法；
+ * PATCH 不在 JDK 8 白名单内，需要 PATCH 语义时请使用 POST + X-HTTP-Method-Override 约定。
  *
  * @author huitoukest
  */
