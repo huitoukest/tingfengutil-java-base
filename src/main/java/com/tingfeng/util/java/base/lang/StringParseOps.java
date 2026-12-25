@@ -2,6 +2,7 @@ package com.tingfeng.util.java.base.lang;
 
 import com.tingfeng.util.java.base.lang.base.Tuple2;
 import com.tingfeng.util.java.base.lang.inter.returnfunction.FunctionROne;
+import com.tingfeng.util.java.base.text.PatternStr;
 import com.tingfeng.util.java.base.text.RegExpUtils;
 
 /**
@@ -176,7 +177,7 @@ class StringParseOps {
         if (s == null || s.isEmpty()) {
             return false;
         }
-        return RegExpUtils.isMatch(s, RegExpUtils.PatternStr.BIGINTEGER, true);
+        return RegExpUtils.isMatch(s, PatternStr.BIGINTEGER, true);
     }
 
     /**
@@ -426,7 +427,7 @@ class StringParseOps {
         if (s == null || s.isEmpty()) {
             return false;
         }
-        return RegExpUtils.isMatch(s.trim(), RegExpUtils.PatternStr.URL, true);
+        return RegExpUtils.isMatch(s.trim(), PatternStr.URL, true);
     }
 
     /**
@@ -441,7 +442,7 @@ class StringParseOps {
         if (s == null || s.isEmpty()) {
             return false;
         }
-        return RegExpUtils.isMatch(s, RegExpUtils.PatternStr.BIGDECIMAL, true);
+        return RegExpUtils.isMatch(s, PatternStr.BIGDECIMAL, true);
     }
 
     /**

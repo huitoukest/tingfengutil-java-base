@@ -335,13 +335,16 @@ public class HtmlUtilsTest {
 
     /**
      * 测试格式化为完整HTML标签
-     * 注意：当前实现可能需要修复，自闭合标签转换功能可能不完整
      */
     @Test
     public void testFormatToFullHtmlLabel() {
         String input = "<div class=\"test\"/>";
         String result = HtmlUtils.formatToFullHtmlLabel(input, "div");
-        Assert.assertEquals("自闭合标签应该被转换为完整标签", "<div class=\"test\"/>", result);
+        Assert.assertEquals("自闭合标签应该被转换为完整标签", "<div class=\"test\"></div>", result);
+        Assert.assertEquals("无属性自闭合标签也应该被转换", "<div></div>",
+                HtmlUtils.formatToFullHtmlLabel("<div/>", "div"));
+        Assert.assertEquals("其他标签保持不变", "<span/>",
+                HtmlUtils.formatToFullHtmlLabel("<span/>", "div"));
     }
 
     /**
@@ -370,6 +373,38 @@ public class HtmlUtilsTest {
         String input = "<div class=\"test\"/>";
         String result = HtmlUtils.formatToFullHtmlLabel(input, null);
         Assert.assertEquals("null标签名应该返回原字符串", input, result);
+    }
+
+    @Test
+    public void testGetHtmlSubStringClosesNestedTagsInReverse() {
+        String input = "<div><p>Hello world</p></div>";
+        String result = HtmlUtils.getHtmlSubString(input, 5, "...");
+        Assert.assertEquals("<div><p>Hello</p></div>...", result);
+    }
+
+    @Test
+    public void testGetHtmlSubStringEntityCountsAsOneVisibleChar() {
+        Assert.assertEquals("&amp;", HtmlUtils.getHtmlSubString("&amp;", 1, "..."));
+        Assert.assertEquals("a&amp;b", HtmlUtils.getHtmlSubString("a&amp;b", 5, "..."));
+    }
+
+    @Test
+    public void testApostropheInUnquotedAttributeDoesNotBreakTagEnd() {
+        Assert.assertEquals("boldtext",
+                HtmlUtils.getStringByRemoveHtmlLabel("<p title=it's>bold</p>text"));
+        Assert.assertEquals("bold", HtmlUtils.delHTMLTag("<p title=it's>bold</p>"));
+    }
+
+    @Test
+    public void testTruncateMismatchedClosingTagProducesBalancedHtml() {
+        Assert.assertEquals("<div><p>abc</p></div>...",
+                HtmlUtils.getHtmlSubString("<div><p>abc</div>def", 3, "..."));
+    }
+
+    @Test
+    public void testTruncateSurrogatePairCountedAsOne() {
+        Assert.assertEquals("😀", HtmlUtils.getHtmlSubString("😀X", 1, ""));
+        Assert.assertEquals("<b>😀</b>...", HtmlUtils.getHtmlSubString("<b>😀X</b>", 1, "..."));
     }
 
     /**

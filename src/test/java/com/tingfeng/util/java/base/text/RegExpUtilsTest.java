@@ -1,6 +1,7 @@
 package com.tingfeng.util.java.base.text;
 
 import com.tingfeng.util.java.base.common.utils.TestUtils;
+import com.tingfeng.util.java.base.text.regex.RegexCache;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -35,10 +36,19 @@ public class RegExpUtilsTest {
     /**
      * 测试获取Pattern对象 - null输入
      */
-    @Test
+    @Test(expected = IllegalArgumentException.class)
     public void testGetPatternWithNull() {
-        Pattern pattern = RegExpUtils.getPattern(null);
-        Assert.assertNull("null输入应该返回null", pattern);
+        RegExpUtils.getPattern(null);
+    }
+
+    /**
+     * 测试获取Pattern对象 - 自定义标志也应该缓存
+     */
+    @Test
+    public void testGetPatternWithFlagsCache() {
+        Pattern pattern1 = RegExpUtils.getPattern("hello", Pattern.CASE_INSENSITIVE);
+        Pattern pattern2 = RegExpUtils.getPattern("hello", Pattern.CASE_INSENSITIVE);
+        Assert.assertSame("相同正则与flags应该返回缓存Pattern对象", pattern1, pattern2);
     }
 
     /**
@@ -111,6 +121,7 @@ public class RegExpUtilsTest {
         Assert.assertFalse("abc不应该是整数", RegExpUtils.isIntegerNumber("abc"));
         Assert.assertFalse("0123不应该是整数（前导零）", RegExpUtils.isIntegerNumber("0123"));
         Assert.assertFalse("null不应该是整数", RegExpUtils.isIntegerNumber(null));
+        Assert.assertTrue("0应该是整数", RegExpUtils.isIntegerNumber("0"));
     }
 
     /**
@@ -146,13 +157,13 @@ public class RegExpUtilsTest {
     @Test
     public void testUrlPattern() {
         Assert.assertTrue("http://example.com应该是URL",
-            RegExpUtils.isMatch("http://example.com", RegExpUtils.PatternStr.URL, true));
+            RegExpUtils.isMatch("http://example.com", PatternStr.URL, true));
         Assert.assertTrue("https://example.com应该是URL",
-            RegExpUtils.isMatch("https://example.com", RegExpUtils.PatternStr.URL, true));
+            RegExpUtils.isMatch("https://example.com", PatternStr.URL, true));
         Assert.assertTrue("https://example.com/path?query=value应该是URL",
-            RegExpUtils.isMatch("https://example.com/path?query=value", RegExpUtils.PatternStr.URL, true));
+            RegExpUtils.isMatch("https://example.com/path?query=value", PatternStr.URL, true));
         Assert.assertFalse("example.com不应该是URL（缺少协议）",
-            RegExpUtils.isMatch("example.com", RegExpUtils.PatternStr.URL, true));
+            RegExpUtils.isMatch("example.com", PatternStr.URL, true));
     }
 
     /**
@@ -161,11 +172,11 @@ public class RegExpUtilsTest {
     @Test
     public void testHttpPattern() {
         Assert.assertTrue("http://example.com应该是HTTP",
-            RegExpUtils.isMatch("http://example.com", RegExpUtils.PatternStr.HTTP, true));
+            RegExpUtils.isMatch("http://example.com", PatternStr.HTTP, true));
         Assert.assertTrue("https://example.com应该是HTTP",
-            RegExpUtils.isMatch("https://example.com", RegExpUtils.PatternStr.HTTP, true));
+            RegExpUtils.isMatch("https://example.com", PatternStr.HTTP, true));
         Assert.assertFalse("ftp://example.com不应该是HTTP",
-            RegExpUtils.isMatch("ftp://example.com", RegExpUtils.PatternStr.HTTP, true));
+            RegExpUtils.isMatch("ftp://example.com", PatternStr.HTTP, true));
     }
 
     /**
@@ -174,13 +185,13 @@ public class RegExpUtilsTest {
     @Test
     public void testEmailPattern() {
         Assert.assertTrue("test@example.com应该是邮箱",
-            RegExpUtils.isMatch("test@example.com", RegExpUtils.PatternStr.EMAIL, true));
+            RegExpUtils.isMatch("test@example.com", PatternStr.EMAIL, true));
         Assert.assertTrue("test.user@example.co.uk应该是邮箱",
-            RegExpUtils.isMatch("test.user@example.co.uk", RegExpUtils.PatternStr.EMAIL, true));
+            RegExpUtils.isMatch("test.user@example.co.uk", PatternStr.EMAIL, true));
         Assert.assertFalse("test@example不应该是邮箱（域名太短）",
-            RegExpUtils.isMatch("test@example", RegExpUtils.PatternStr.EMAIL, true));
+            RegExpUtils.isMatch("test@example", PatternStr.EMAIL, true));
         Assert.assertFalse("test@.com不应该是邮箱（缺少用户名）",
-            RegExpUtils.isMatch("@example.com", RegExpUtils.PatternStr.EMAIL, true));
+            RegExpUtils.isMatch("@example.com", PatternStr.EMAIL, true));
     }
 
     /**
@@ -189,15 +200,15 @@ public class RegExpUtilsTest {
     @Test
     public void testAgePattern() {
         Assert.assertTrue("25应该是年龄",
-            RegExpUtils.isMatch("25", RegExpUtils.PatternStr.AGE, true));
+            RegExpUtils.isMatch("25", PatternStr.AGE, true));
         Assert.assertTrue("99应该是年龄",
-            RegExpUtils.isMatch("99", RegExpUtils.PatternStr.AGE, true));
+            RegExpUtils.isMatch("99", PatternStr.AGE, true));
         Assert.assertFalse("0不应该是年龄",
-            RegExpUtils.isMatch("0", RegExpUtils.PatternStr.AGE, true));
+            RegExpUtils.isMatch("0", PatternStr.AGE, true));
         Assert.assertFalse("100不应该是年龄（超过99）",
-            RegExpUtils.isMatch("100", RegExpUtils.PatternStr.AGE, true));
+            RegExpUtils.isMatch("100", PatternStr.AGE, true));
         Assert.assertFalse("-25不应该是年龄（负数）",
-            RegExpUtils.isMatch("-25", RegExpUtils.PatternStr.AGE, true));
+            RegExpUtils.isMatch("-25", PatternStr.AGE, true));
     }
 
     /**
@@ -206,13 +217,13 @@ public class RegExpUtilsTest {
     @Test
     public void testBirthdayPattern() {
         Assert.assertTrue("2023-01-01应该是生日格式",
-            RegExpUtils.isMatch("2023-01-01", RegExpUtils.PatternStr.BIRTHDAY, true));
+            RegExpUtils.isMatch("2023-01-01", PatternStr.BIRTHDAY, true));
         Assert.assertTrue("1999-12-31应该是生日格式",
-            RegExpUtils.isMatch("1999-12-31", RegExpUtils.PatternStr.BIRTHDAY, true));
+            RegExpUtils.isMatch("1999-12-31", PatternStr.BIRTHDAY, true));
         Assert.assertFalse("2023/01/01不应该是生日格式",
-            RegExpUtils.isMatch("2023/01/01", RegExpUtils.PatternStr.BIRTHDAY, true));
+            RegExpUtils.isMatch("2023/01/01", PatternStr.BIRTHDAY, true));
         Assert.assertFalse("2023-1-1不应该是生日格式（月份和日期需要两位）",
-            RegExpUtils.isMatch("2023-1-1", RegExpUtils.PatternStr.BIRTHDAY, true));
+            RegExpUtils.isMatch("2023-1-1", PatternStr.BIRTHDAY, true));
     }
 
     /**
@@ -221,17 +232,17 @@ public class RegExpUtilsTest {
     @Test
     public void testPhoneCNPattern() {
         Assert.assertTrue("13812345678应该是中国手机号",
-            RegExpUtils.isMatch("13812345678", RegExpUtils.PatternStr.PHONE_CN, true));
+            RegExpUtils.isMatch("13812345678", PatternStr.PHONE_CN, true));
         Assert.assertTrue("15912345678应该是中国手机号",
-            RegExpUtils.isMatch("15912345678", RegExpUtils.PatternStr.PHONE_CN, true));
+            RegExpUtils.isMatch("15912345678", PatternStr.PHONE_CN, true));
         Assert.assertTrue("18612345678应该是中国手机号",
-            RegExpUtils.isMatch("18612345678", RegExpUtils.PatternStr.PHONE_CN, true));
+            RegExpUtils.isMatch("18612345678", PatternStr.PHONE_CN, true));
         Assert.assertTrue("16612345678应该是中国手机号",
-            RegExpUtils.isMatch("16612345678", RegExpUtils.PatternStr.PHONE_CN, true));
+            RegExpUtils.isMatch("16612345678", PatternStr.PHONE_CN, true));
         Assert.assertFalse("12312345678不应该是中国手机号（号段不对）",
-            RegExpUtils.isMatch("12312345678", RegExpUtils.PatternStr.PHONE_CN, true));
+            RegExpUtils.isMatch("12312345678", PatternStr.PHONE_CN, true));
         Assert.assertFalse("1381234567不应该是中国手机号（位数不对）",
-            RegExpUtils.isMatch("1381234567", RegExpUtils.PatternStr.PHONE_CN, true));
+            RegExpUtils.isMatch("1381234567", PatternStr.PHONE_CN, true));
     }
 
     /**
@@ -240,15 +251,15 @@ public class RegExpUtilsTest {
     @Test
     public void testIpV4Pattern() {
         Assert.assertTrue("192.168.1.1应该是IPv4地址",
-            RegExpUtils.isMatch("192.168.1.1", RegExpUtils.PatternStr.IP_V4, true));
+            RegExpUtils.isMatch("192.168.1.1", PatternStr.IP_V4, true));
         Assert.assertTrue("0.0.0.0应该是IPv4地址",
-            RegExpUtils.isMatch("0.0.0.0", RegExpUtils.PatternStr.IP_V4, true));
+            RegExpUtils.isMatch("0.0.0.0", PatternStr.IP_V4, true));
         Assert.assertTrue("255.255.255.255应该是IPv4地址",
-            RegExpUtils.isMatch("255.255.255.255", RegExpUtils.PatternStr.IP_V4, true));
+            RegExpUtils.isMatch("255.255.255.255", PatternStr.IP_V4, true));
         Assert.assertFalse("256.168.1.1不应该是IPv4地址（超过255）",
-            RegExpUtils.isMatch("256.168.1.1", RegExpUtils.PatternStr.IP_V4, true));
+            RegExpUtils.isMatch("256.168.1.1", PatternStr.IP_V4, true));
         Assert.assertFalse("192.168.1不应该是IPv4地址（缺少一段）",
-            RegExpUtils.isMatch("192.168.1", RegExpUtils.PatternStr.IP_V4, true));
+            RegExpUtils.isMatch("192.168.1", PatternStr.IP_V4, true));
     }
 
     /**
@@ -256,7 +267,7 @@ public class RegExpUtilsTest {
      */
     @Test
     public void testSplitPattern() {
-        String[] parts = "a,b;c d".split(RegExpUtils.PatternStr.SPLIT);
+        String[] parts = "a,b;c d".split(PatternStr.SPLIT);
         Assert.assertEquals("应该分割成4部分", 4, parts.length);
         Assert.assertEquals("第一部分应该是a", "a", parts[0]);
         Assert.assertEquals("第二部分应该是b", "b", parts[1]);
@@ -269,7 +280,7 @@ public class RegExpUtilsTest {
      */
     @Test
     public void testBlankPattern() {
-        String result = "a\tb\nc d".replaceAll(RegExpUtils.PatternStr.BLANK, "");
+        String result = "a\tb\nc d".replaceAll(PatternStr.BLANK, "");
         Assert.assertEquals("应该去除所有空白字符", "abcd", result);
     }
 
@@ -279,15 +290,15 @@ public class RegExpUtilsTest {
     @Test
     public void testIntOrFloatNumberPattern() {
         Assert.assertTrue("123应该是整数或浮点数",
-            RegExpUtils.isMatch("123", RegExpUtils.PatternStr.NUMBER, true));
+            RegExpUtils.isMatch("123", PatternStr.NUMBER, true));
         Assert.assertTrue("123.45应该是整数或浮点数",
-            RegExpUtils.isMatch("123.45", RegExpUtils.PatternStr.NUMBER, true));
+            RegExpUtils.isMatch("123.45", PatternStr.NUMBER, true));
         Assert.assertTrue("-123应该是整数或浮点数",
-            RegExpUtils.isMatch("-123", RegExpUtils.PatternStr.NUMBER, true));
+            RegExpUtils.isMatch("-123", PatternStr.NUMBER, true));
         Assert.assertTrue("+123.45应该是整数或浮点数",
-            RegExpUtils.isMatch("+123.45", RegExpUtils.PatternStr.NUMBER, true));
+            RegExpUtils.isMatch("+123.45", PatternStr.NUMBER, true));
         Assert.assertTrue("0.45应该是整数或浮点数",
-            RegExpUtils.isMatch("0.45", RegExpUtils.PatternStr.NUMBER, true));
+            RegExpUtils.isMatch("0.45", PatternStr.NUMBER, true));
     }
 
     /**
@@ -295,8 +306,21 @@ public class RegExpUtilsTest {
      */
     @Test
     public void testNotIntegerPattern() {
-        String result = "abc123def".replaceAll(RegExpUtils.PatternStr.NOT_INTEGER, "");
+        String result = "abc123def".replaceAll(PatternStr.NOT_INTEGER, "");
         Assert.assertEquals("应该去除所有数字", "abcdef", result);
+    }
+
+    /**
+     * 测试不同 flags 与唯一正则在并发下缓存总量仍然有界
+     */
+    @Test
+    public void testRegexCacheBounded() {
+        for (int i = 0; i < 700; i++) {
+            RegExpUtils.getPattern("flags-" + i, Pattern.CASE_INSENSITIVE);
+            RegExpUtils.getPattern("default-" + i);
+        }
+        Assert.assertTrue("缓存总量应不超过 1024，实际=" + RegexCache.size(),
+                RegexCache.size() <= 1024);
     }
 
     @Test
@@ -312,7 +336,7 @@ public class RegExpUtilsTest {
     @Test
     public void testGetHttpStatus(){
         String str = "HTTP/1.1 200 OK";
-        Pattern pattern = RegExpUtils.getPattern(RegExpUtils.PatternStr.HTTP_STATUS);
+        Pattern pattern = RegExpUtils.getPattern(PatternStr.HTTP_STATUS);
         Matcher m = pattern.matcher(str);
         Assert.assertTrue(m.find());
         Assert.assertEquals("200", m.group(1));

@@ -1,9 +1,8 @@
 package com.tingfeng.util.java.base.lang;
 
-import com.tingfeng.util.java.base.common.constant.Constants;
-
 import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
 
@@ -42,7 +41,7 @@ public class Base64Utils {
 		if (content == null) {
 			return null;
 		}
-		return enCode(content.getBytes(Charset.forName(Constants.CharSet.UTF8)));
+		return enCode(content.getBytes(StandardCharsets.UTF_8));
 	}
 
 	/**
@@ -99,7 +98,7 @@ public class Base64Utils {
 		if (content == null) {
 			return null;
 		}
-		return deCode(content.getBytes(Charset.forName(Constants.CharSet.UTF8)));
+		return deCode(content.getBytes(StandardCharsets.UTF_8));
 	}
 
 	/**
@@ -111,7 +110,7 @@ public class Base64Utils {
 		if (content == null) {
 			return null;
 		}
-		return new String(deCode(content), Charset.forName(Constants.CharSet.UTF8));
+		return new String(deCode(content), StandardCharsets.UTF_8);
 	}
 
 	/**
@@ -128,16 +127,8 @@ public class Base64Utils {
 		if (bytes.length == 0) {
 			return "";
 		}
-		byte[] base64Bytes = Base64.getUrlEncoder().encode(bytes);
-		// 把等号全部替换为空字符串，解码的时候再自行恢复
-		int end = base64Bytes.length - 1;
-		for (int i = end; i >= 0; i--) {
-			if (base64Bytes[i] != '=') {
-				end = i;
-				break;
-			}
-		}
-		return new String(base64Bytes, 0, end + 1);
+		// JDK 自带编码器直接输出无填充 URL 安全字符串，避免手工扫描填充与额外字符集转换
+		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 	}
 
 	/**
@@ -151,7 +142,23 @@ public class Base64Utils {
 		if (originString == null) {
 			return null;
 		}
-		return enCodeBase64UrlSafeString(originString.getBytes(Charset.forName(Constants.CharSet.UTF8)));
+		return enCodeBase64UrlSafeString(originString.getBytes(StandardCharsets.UTF_8));
+	}
+
+	/**
+	 * 将 URL 安全的 Base64 字符串解码为字节数组，直接使用 URL 解码器（支持无填充输入）。
+	 *
+	 * @param base64UrlSafeString URL 安全的 Base64 字符串
+	 * @return 解码后的原始字节数组
+	 */
+	public static byte[] deCodeBase64UrlSafe(String base64UrlSafeString) {
+		if (base64UrlSafeString == null) {
+			return null;
+		}
+		if (base64UrlSafeString.isEmpty()) {
+			return new byte[0];
+		}
+		return Base64.getUrlDecoder().decode(base64UrlSafeString);
 	}
 
 	/**
@@ -163,7 +170,7 @@ public class Base64Utils {
 		if (base64UrlSafeString == null) {
 			return null;
 		}
-		return deCodeBase64UrlSafeString(base64UrlSafeString.getBytes(Charset.forName(Constants.CharSet.UTF8)));
+		return deCodeBase64UrlSafeString(base64UrlSafeString.getBytes(StandardCharsets.UTF_8));
 	}
 
 	/**
@@ -175,7 +182,7 @@ public class Base64Utils {
 		if (bytes == null) {
 			return null;
 		}
-		return new String(autoDecodeBase64String(bytes), Charset.forName(Constants.CharSet.UTF8));
+		return new String(autoDecodeBase64String(bytes), StandardCharsets.UTF_8);
 	}
 
 	/**

@@ -1,6 +1,7 @@
 package com.tingfeng.util.java.base.lang;
 
 import com.tingfeng.util.java.base.text.RegExpUtils;
+import com.tingfeng.util.java.base.text.regex.Patterns;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -157,7 +158,7 @@ class StringSearchOps {
      */
     static String replaceBlank(String str) {
         if (str != null) {
-            Pattern pattern = RegExpUtils.getPattern(RegExpUtils.PatternStr.BLANK);
+            Pattern pattern = Patterns.BLANK;
             Matcher m = pattern.matcher(str);
             str = m.replaceAll("");
         }

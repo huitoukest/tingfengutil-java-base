@@ -9,6 +9,7 @@ import com.tingfeng.util.java.base.datetime.DateUtils;
 import com.tingfeng.util.java.base.datetime.LocalDateUtils;
 import com.tingfeng.util.java.base.lang.StringUtils;
 import com.tingfeng.util.java.base.lang.base.Tuple2;
+import com.tingfeng.util.java.base.text.PatternStr;
 import com.tingfeng.util.java.base.text.RegExpUtils;
 
 import java.math.BigDecimal;
@@ -273,7 +274,7 @@ public final class StringConverters {
             return true;
         }
         // 时间戳（13位毫秒或10位秒）
-        if (RegExpUtils.isMatch(s, RegExpUtils.PatternStr.NATURAL_NUMBER, true)) {
+        if (RegExpUtils.isMatch(s, PatternStr.NATURAL_NUMBER, true)) {
             int len = s.length();
             return len == 10 || len == 13;
         }

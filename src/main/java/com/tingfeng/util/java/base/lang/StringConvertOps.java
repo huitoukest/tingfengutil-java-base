@@ -6,7 +6,7 @@ import com.tingfeng.util.java.base.common.constant.Constants;
 import com.tingfeng.util.java.base.lang.base.TrieNode;
 import com.tingfeng.util.java.base.lang.exception.BaseException;
 import com.tingfeng.util.java.base.lang.support.ReflectUtils;
-import com.tingfeng.util.java.base.text.StringTemplateHelper;
+import com.tingfeng.util.java.base.text.StringTemplateUtils;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -327,7 +327,7 @@ class StringConvertOps {
     }
 
     /**
-     * 一次性的模板替换，重复且多次的替换，请使用@See com.tingfeng.util.java.base.text.StringTemplateHelper
+     * 一次性的模板替换，重复且多次的替换，请使用@See com.tingfeng.util.java.base.text.template.StringTemplate
      *
      * @param startFlag 替换开始的标记,empty String = 使用默认值${
      * @param endFlag 替换结束的标记,empty String = 使用默认值}
@@ -337,15 +337,11 @@ class StringConvertOps {
      * @return
      */
     static String replaceByTemplate(String startFlag, String endFlag, String content, Set<String> params, Map<String, String> paramsData) {
-        if (paramsData == null) {
-            return content;
-        }
-        StringTemplateHelper helper = new StringTemplateHelper(startFlag, endFlag, content, params);
-        return helper.generate(paramsData);
+        return StringTemplateUtils.replace(startFlag, endFlag, content, params, paramsData);
     }
 
     /**
-     * 一次性的模板替换，重复且多次的替换，请使用@See com.tingfeng.util.java.base.text.StringTemplateHelper
+     * 一次性的模板替换，重复且多次的替换，请使用@See com.tingfeng.util.java.base.text.template.StringTemplate
      * 默认替换${A}中A的值，默认paramsData中的keySet作为可用的模板参数
      *
      * @param content 模板内容
@@ -353,12 +349,7 @@ class StringConvertOps {
      * @return
      */
     static String replaceByTemplate(String content, Map<String, String> paramsData) {
-        if (paramsData == null) {
-            return content;
-        }
-        Set<String> params = paramsData.keySet();
-        StringTemplateHelper helper = new StringTemplateHelper(null, null, content, params);
-        return helper.generate(paramsData);
+        return StringTemplateUtils.replace(content, paramsData);
     }
 
     /**

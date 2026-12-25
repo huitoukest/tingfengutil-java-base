@@ -1,408 +1,140 @@
 package com.tingfeng.util.java.base.text;
 
-import com.tingfeng.util.java.base.LogUtils;
-import com.tingfeng.util.java.base.lang.StringUtils;
-import com.tingfeng.util.java.base.text.RegExpUtils;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
+import com.tingfeng.util.java.base.text.html.HtmlEscaper;
+import com.tingfeng.util.java.base.text.html.HtmlTagNormalizer;
+import com.tingfeng.util.java.base.text.html.HtmlTextExtractor;
+import com.tingfeng.util.java.base.text.html.HtmlTruncator;
+import com.tingfeng.util.java.base.text.html.HtmlUrlRewriter;
+import com.tingfeng.util.java.base.text.html.UrlFilter;
+import com.tingfeng.util.java.base.text.html.WapContentFilter;
 
 /**
- * HTML工具类，提供HTML字符串处理相关功能
- * 包括HTML转义、URL处理、标签移除、字符串截取等功能
+ * HTML 处理工具静态入口，具体实现分散在 {@code com.tingfeng.util.java.base.text.html}。
  *
- * @author tw 2009-06-05
+ * <p>所有方法对 {@code null} 输入原样返回 {@code null}，对空字符串返回原字符串；
+ * HTML 扫描基于轻量状态机而非正则，不依赖第三方 HTML 解析库。</p>
  */
-public class HtmlUtils {
-
-    private static final int MAX_ITERATIONS = 10;
+public final class HtmlUtils {
 
     private HtmlUtils() {
         throw new UnsupportedOperationException("Utility class cannot be instantiated");
     }
 
     /**
-     * 将字符串中的特殊字符转义为HTML实体
-     * 转换规则：
-     * - 空格 -> &nbsp;
-     * - 换行符 -> <br>
-     * - 回车符 -> 忽略
-     * - 单引号 -> &#39;
-     * - 小于号 -> &lt;
-     * - 大于号 -> &gt;
-     * - 和号 -> &amp;
-     * - 双引号 -> &#34;
-     * - 反斜杠 -> &#92;
+     * 展示用 HTML 转义。
      *
-     * @param str 需要转义的字符串，可为null
-     * @return 转义后的HTML字符串，如果输入为null则返回null
+     * <p>转换规则：空格转 {@code &nbsp;}、换行转 {@code <br>}、忽略 {@code \r}、
+     * {@code '} 转 {@code &#39;}、{@code <} 转 {@code &lt;}、{@code >} 转 {@code &gt;}、
+     * {@code &} 转 {@code &amp;}、{@code "} 转 {@code &#34;}、{@code \} 转 {@code &#92;}。
+     * 若字符串不包含需要转义的字符，直接返回原字符串引用。</p>
+     *
+     * @param str 需要转义的字符串，可为 null
+     * @return 转义后的字符串；null 输入返回 null
      */
     public static String escapeHtml(String str) {
-        if (str == null) {
-            return null;
-        }
-        if (str.isEmpty()) {
-            return str;
-        }
-        return StringUtils.doAppend(sb -> {
-            int len = str.length();
-            for (int i = 0; i < len; i++) {
-                char c = str.charAt(i);
-                switch (c) {
-                    case ' ':
-                        sb.append("&nbsp;");
-                        break;
-                    case '\n':
-                        sb.append("<br>");
-                        break;
-                    case '\r':
-                        break;
-                    case '\'':
-                        sb.append("&#39;");
-                        break;
-                    case '<':
-                        sb.append("&lt;");
-                        break;
-                    case '>':
-                        sb.append("&gt;");
-                        break;
-                    case '&':
-                        sb.append("&amp;");
-                        break;
-                    case '"':
-                        sb.append("&#34;");
-                        break;
-                    case '\\':
-                        sb.append("&#92;");
-                        break;
-                    default:
-                        sb.append(c);
-                }
-            }
-            return sb.toString();
-        });
+        return HtmlEscaper.escapeDisplay(str);
     }
 
     /**
-     * 过滤用户输入的URL地址（防治用户广告）
-     * 目前只针对以http(s)或www开头的URL地址
-     * 本方法调用的正则表达式，不建议用在对性能严格的地方例如:循环及list页面等
+     * 移除文本中 {@code http(s)://} 或 {@code www.} 开头的 URL 片段。
      *
-     * @param str 需要处理的字符串，可为null
-     * @return 处理后的字符串，移除了URL相关内容，如果输入为null则返回null
+     * @param str 原始文本，可为 null
+     * @return 移除 URL 后的文本；无 URL 时返回原字符串
      */
     public static String removeURL(String str) {
-        if (str == null) {
-            return null;
-        }
-        if (str.isEmpty()) {
-            return str;
-        }
-        return StringUtils.replaceByReg(str, "(?i)(http|www|com|cn|org|https|\\.)+", "");
+        return UrlFilter.removeUrls(str);
     }
 
     /**
-     * Wap页面的非法字符检查和替换
-     * 处理规则：
-     * - 移除span标签（包括class="keyword"属性）
-     * - 移除strong标签（包括class="keyword"属性）
-     * - 将$替换为全角＄
-     * - 将&替换为全角＆
-     * - 将<替换为全角＜
-     * - 将>替换为全角＞
+     * WAP 页面非法字符检查与替换。
      *
-     * @param str 需要处理的字符串，可为null
-     * @return 处理后的字符串，如果输入为null则返回null
+     * <p>移除指定 span/strong 标签，将 {@code $}、{@code &}、{@code <}、{@code >}
+     * 替换为对应全角字符，并将 {@code &amp;} 替换为全角 {@code ＆}。</p>
+     *
+     * @param str 原始文本，可为 null
+     * @return 清洗后的文本
      */
     public static String replaceWapStr(String str) {
-        if (str == null) {
-            return null;
-        }
-        if (str.isEmpty()) {
-            return str;
-        }
-        str = StringUtils.replaceByReg(str, "<span class=\"keyword\">", "");
-        str = StringUtils.replaceByReg(str, "</span>", "");
-        str = StringUtils.replaceByReg(str, "<strong class=\"keyword\">", "");
-        str = StringUtils.replaceByReg(str, "<strong>", "");
-        str = StringUtils.replaceByReg(str, "</strong>", "");
-        str = str.replace('$', '＄');
-        str = StringUtils.replaceByReg(str, "&amp;", "＆");
-        str = str.replace('&', '＆');
-        str = str.replace('<', '＜');
-        str = str.replace('>', '＞');
-        return str;
+        return WapContentFilter.filter(str);
     }
 
     /**
-     * 移除HTML标签，将HTML内容转换为纯文本
-     * 处理步骤：
-     * 1. 移除标签间的空白字符
-     * 2. 将&nbsp;替换为空格
-     * 3. 将<br>标签替换为换行符
-     * 4. 移除所有HTML标签
-     * 5. 压缩多个空格为单个空格
-     * 6. 移除首尾空白
+     * 移除 HTML 标签并转换为可读纯文本。
      *
-     * @param str 需要处理的HTML字符串，可为null
-     * @return 移除HTML标签后的纯文本，如果输入为null则返回null
+     * <p>处理规则：移除标签与 script/style 内容；{@code <br>} 转为换行；
+     * 解码常见实体（{@code &nbsp; &amp; &lt; &gt; &quot; &#39;}）；
+     * 压缩连续空白并去除首尾空白。</p>
+     *
+     * @param str HTML 字符串，可为 null
+     * @return 纯文本
      */
     public static String getStringByRemoveHtmlLabel(String str) {
-        if (str == null) {
-            return null;
-        }
-        if (str.isEmpty()) {
-            return str;
-        }
-        str = StringUtils.replaceByReg(str, ">\\s*<", "><");
-        str = StringUtils.replaceByReg(str, "&nbsp;", " ");
-        str = StringUtils.replaceByReg(str, "<br ?/?>", "\n");
-        str = StringUtils.replaceByReg(str, "<([^<>]+)>", "");
-        str = StringUtils.replaceByReg(str, "\\s\\s\\s*", " ");
-        str = StringUtils.replaceByReg(str, "^\\s*", "");
-        str = StringUtils.replaceByReg(str, "\\s*$", "");
-        str = StringUtils.replaceByReg(str, " +", " ");
-        return str;
+        return HtmlTextExtractor.toPlainText(str);
     }
 
-
     /**
-     * 去掉HTML标签之外的字符串，只保留html标签以及其内部的字符串
-     * 例如：输入"Hello<div>World</div>Test"，输出"<div>World</div>"
+     * 保留从第一个 {@code <} 到最后一个 {@code >} 之间的区间内容。
      *
-     * @param str 源字符串，可为null
-     * @return 只包含HTML标签及其内部内容的字符串，如果输入为null则返回null
+     * <p>例如 {@code "Hello<div>World</div>Test"} 返回 {@code "<div>World</div>"}。
+     * 若不存在成对标签范围则返回原字符串。</p>
+     *
+     * @param str 源字符串，可为 null
+     * @return 标签区间内容
      */
     public static String getInnerHTMLLabelAndString(String str) {
-        if (str == null) {
-            return null;
-        }
-        if (str.isEmpty()) {
-            return str;
-        }
-        str = StringUtils.replaceByReg(str, "^([^<>]+)<", "<");
-        str = StringUtils.replaceByReg(str, ">([^<>]+)$", ">");
-        return str;
+        return HtmlTextExtractor.extractTaggedRange(str);
     }
 
     /**
-     * 将HTML的省略写法替换成非省略写法
-     * 例如：<A/>替换为<A></A>
+     * 将指定标签的自闭合写法转换为完整标签。
      *
-     * @param str HTML字符串，可为null
-     * @param pt  标签名，如"table"
-     * @return 替换后的完整HTML标签字符串，如果输入为null则返回null
+     * <p>例如 {@code "<div class=\"a\"/>"} 与标签名 {@code "div"} 转为
+     * {@code "<div class=\"a\"></div>"}；标签名大小写不敏感。</p>
+     *
+     * @param str HTML 字符串，可为 null
+     * @param pt  标签名，如 {@code "table"}，可为 null
+     * @return 规范化后的 HTML；参数为空时返回原字符串
      */
     public static String formatToFullHtmlLabel(String str, String pt) {
-        if (str == null || pt == null) {
-            return str;
-        }
-        if (str.isEmpty() || pt.isEmpty()) {
-            return str;
-        }
-        String regEx = "<" + pt + "\\s+([\\S&&[^<>]]*)/>";
-        Pattern p = RegExpUtils.getPattern(regEx, Pattern.CASE_INSENSITIVE);
-        Matcher m = p.matcher(str);
-        String[] sa = null;
-        String sf = "";
-        String sf2 = "";
-        String sf3 = "";
-        for (; m.find(); ) {
-            sa = p.split(str);
-            if (sa == null || sa.length == 0) {
-                break;
-            }
-            sf = str.substring(sa[0].length(), str.indexOf("/>", sa[0].length()));
-            sf2 = sf + "></" + pt + ">";
-            sf3 = str.substring(sa[0].length() + sf.length() + 2);
-            str = sa[0] + sf2 + sf3;
-            sa = null;
-        }
-        return str;
+        return HtmlTagNormalizer.normalizeSelfClosing(str, pt);
     }
 
     /**
-     * 智能截取HTML字符串，保留完整的HTML标签结构
-     * 处理逻辑：
-     * 1. 遍历字符串，识别HTML标签和普通文本
-     * 2. HTML标签不计入截取长度
-     * 3. 遇到开始标签时入栈，遇到结束标签时出栈
-     * 4. 截取完成后，自动补全未闭合的标签
-     * 5. 如果字符串被截断，添加指定的后缀
+     * 按可见文本长度截断 HTML，并尽量保持标签结构完整。
      *
-     * @param str  原始HTML字符串，可为null
-     * @param len  要截取的文本长度（不包括HTML标签）
-     * @param tail 截断后添加的后缀，如"..."
-     * @return 截取后的HTML字符串，保持标签结构完整
+     * <p>标签本身不占用可见长度；截断后按栈逆序补全未闭合标签；{@code <br>} 等
+     * void 标签不入栈；实体与代理对按一个可见字符计数；超出时追加 {@code tail}。</p>
+     *
+     * @param str  原始 HTML，可为 null
+     * @param len  允许保留的可见文本长度；&lt;= 0 时返回原字符串
+     * @param tail 截断后追加的后缀，可为 null
+     * @return 截断并闭合标签后的 HTML
      */
     public static String getHtmlSubString(String str, int len, String tail) {
-        if (str == null) {
-            return null;
-        }
-        if (str.isEmpty() || len <= 0) {
-            return str;
-        }
-        if (str.length() <= len) {
-            return str;
-        }
-        int length = str.length();
-        char c = ' ';
-        String tag = null;
-        String name = null;
-        int size = 0;
-        String result = "";
-        boolean isTag = false;
-        List<String> tags = new ArrayList<String>();
-        int i = 0;
-        for (int end = 0, spanEnd = 0; i < length && len > 0; i++) {
-            c = str.charAt(i);
-            if (c == '<') {
-                end = str.indexOf('>', i);
-            }
-
-            if (end > 0) {
-                tag = str.substring(i, end + 1);
-                int n = tag.length();
-                if (tag.endsWith("/>")) {
-                    isTag = true;
-                } else if (tag.startsWith("</")) {
-                    name = tag.substring(2, end - i);
-                    size = tags.size() - 1;
-                    if (size >= 0 && name.equals(tags.get(size))) {
-                        isTag = true;
-                        tags.remove(size);
-                    }
-                } else {
-                    spanEnd = tag.indexOf(' ', 0);
-                    spanEnd = spanEnd > 0 ? spanEnd : n;
-                    name = tag.substring(1, spanEnd);
-                    if (name.trim().length() > 0) {
-                        isTag = true;
-                        tags.add(name);
-                    }
-                }
-                if (!isTag) {
-                    if (n >= len) {
-                        result += tag.substring(0, len);
-                        break;
-                    } else {
-                        len -= n;
-                    }
-                }
-
-                result += tag;
-                isTag = false;
-                i = end;
-                end = 0;
-            } else {
-                len--;
-                result += c;
-            }
-        }
-        for (String endTag : tags) {
-            result += "</" + endTag + ">";
-        }
-        if (i < length) {
-            result += tail;
-        }
-        return result;
+        return HtmlTruncator.truncate(str, len, tail);
     }
 
-
     /**
-     * 将HTML字符串中的URL从相对路径替换为绝对路径
-     * 支持的属性：src、href、url
-     * 例如：将"/images/test.jpg"替换为"http://example.com/images/test.jpg"
+     * 将 HTML 属性（src/href/url）中的相对 URL 改写为带前缀的绝对 URL。
      *
-     * @param prefix URL前缀，如"http://example.com"
-     * @param s      HTML字符串，可为null
-     * @return 转换后的HTML字符串，如果输入为null则返回null
+     * <p>已包含协议（如 http/https/mailto/data）、协议相对 {@code //}、
+     * 锚点/查询起始值及首尾含空白的值保持原样。</p>
+     *
+     * @param prefix URL 前缀，如 {@code "http://example.com"}，可为 null/空
+     * @param s      HTML 字符串，可为 null
+     * @return 改写后的 HTML；无变更时返回原字符串
      */
     public static String transUrl(String prefix, String s) {
-        if (s == null || prefix == null) {
-            return s;
-        }
-        if (s.isEmpty() || prefix.isEmpty()) {
-            return s;
-        }
-        String h = s;
-        int iterations = 0;
-        try {
-            while (iterations < MAX_ITERATIONS) {
-                String current = h;
-                Matcher matcher = RegExpUtils.getPattern(".*src=\\\\*\\\"(?!http://)([^\\\\][^\\s]+[^\\\\=])\\\\*\\\".*").matcher(current);
-                boolean has = false;
-                while (matcher.find()) {
-                    String tmp = matcher.group(1);
-                    current = current.replace(tmp, prefix + tmp);
-                    has = true;
-                }
-
-                matcher = RegExpUtils.getPattern(".*href=\\\\*\\\"(?!http://)([^\\\\][^\\s]+[^\\\\=])\\\\*\\\".*").matcher(current);
-                while (matcher.find()) {
-                    String tmp = matcher.group(1);
-                    current = current.replace(tmp, prefix + tmp);
-                    has = true;
-                }
-
-                matcher = RegExpUtils.getPattern(".*url=\\\\*\\\"(?!http://)([^\\\\][^\\s]+[^\\\\=])\\\\*\\\".*").matcher(current);
-                while (matcher.find()) {
-                    String tmp = matcher.group(1);
-                    current = current.replace(tmp, prefix + tmp);
-                    has = true;
-                }
-                if (!has) {
-                    return current;
-                }
-                h = current;
-                iterations++;
-            }
-            return h;
-
-        } catch (Exception e) {
-            LogUtils.error("HtmlUtils:url相对地址转换绝对地址失败!" + e.toString());
-            return s;
-        }
+        return HtmlUrlRewriter.rewrite(prefix, s);
     }
 
     /**
-     * 删除HTML中的script标签、style标签以及所有HTML标签
-     * 只保留标签/容器内部的文本内容
-     * 处理步骤：
-     * 1. 移除<script>标签及其内容
-     * 2. 移除<style>标签及其内容
-     * 3. 移除所有HTML标签
-     * 4. 返回纯文本内容
+     * 删除 script/style 内容及所有 HTML 标签，仅保留文本并 trim 首尾 ASCII 空白。
      *
-     * @param htmlStr HTML字符串，可为null
-     * @return 移除所有标签后的纯文本，如果输入为null则返回null
+     * @param htmlStr HTML 字符串，可为 null
+     * @return 去除标签后的文本
      */
     public static String delHTMLTag(String htmlStr) {
-        if (htmlStr == null) {
-            return null;
-        }
-        if (htmlStr.isEmpty()) {
-            return htmlStr;
-        }
-        String regEx_script = "<script[^>]*?>[\\s\\S]*?<\\/script>";
-        String regEx_style = "<style[^>]*?>[\\s\\S]*?<\\/style>";
-        String regEx_html = "<[^>]+>";
-
-        Pattern p_script = RegExpUtils.getPattern(regEx_script, Pattern.CASE_INSENSITIVE);
-        Matcher m_script = p_script.matcher(htmlStr);
-        htmlStr = m_script.replaceAll("");
-
-        Pattern p_style = RegExpUtils.getPattern(regEx_style, Pattern.CASE_INSENSITIVE);
-        Matcher m_style = p_style.matcher(htmlStr);
-        htmlStr = m_style.replaceAll("");
-
-        Pattern p_html = RegExpUtils.getPattern(regEx_html, Pattern.CASE_INSENSITIVE);
-        Matcher m_html = p_html.matcher(htmlStr);
-        htmlStr = m_html.replaceAll("");
-
-        return htmlStr.trim();
+        return HtmlTextExtractor.stripTags(htmlStr);
     }
 }
