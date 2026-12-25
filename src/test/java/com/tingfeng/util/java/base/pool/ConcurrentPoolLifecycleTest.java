@@ -487,13 +487,13 @@ public class ConcurrentPoolLifecycleTest {
         CountDownLatch releaseBeforeAcquire = new CountDownLatch(1);
         PoolMemberFactory<TrackedMember> factory = new PoolMemberFactory<TrackedMember>() {
             @Override
-            public TrackedMember create() throws Exception {
-                return base.create();
+            public TrackedMember acquire() throws Exception {
+                return base.acquire();
             }
 
             @Override
-            public void destroy(TrackedMember member) throws Exception {
-                base.destroy(member);
+            public void release(TrackedMember member) throws Exception {
+                base.release(member);
             }
 
             @Override
@@ -567,17 +567,17 @@ public class ConcurrentPoolLifecycleTest {
         CountDownLatch releaseCreate = new CountDownLatch(1);
         PoolMemberFactory<TrackedMember> factory = new PoolMemberFactory<TrackedMember>() {
             @Override
-            public TrackedMember create() throws Exception {
+            public TrackedMember acquire() throws Exception {
                 if (firstCreateStarted.compareAndSet(false, true)) {
                     createEntered.countDown();
                     releaseCreate.await();
                 }
-                return base.create();
+                return base.acquire();
             }
 
             @Override
-            public void destroy(TrackedMember member) throws Exception {
-                base.destroy(member);
+            public void release(TrackedMember member) throws Exception {
+                base.release(member);
             }
         };
         PoolConfig config = PoolConfig.builder()
@@ -654,13 +654,13 @@ public class ConcurrentPoolLifecycleTest {
         AtomicBoolean rejectBeforeRelease = new AtomicBoolean(false);
         PoolMemberFactory<TrackedMember> factory = new PoolMemberFactory<TrackedMember>() {
             @Override
-            public TrackedMember create() throws Exception {
-                return base.create();
+            public TrackedMember acquire() throws Exception {
+                return base.acquire();
             }
 
             @Override
-            public void destroy(TrackedMember member) throws Exception {
-                base.destroy(member);
+            public void release(TrackedMember member) throws Exception {
+                base.release(member);
             }
 
             @Override
@@ -741,13 +741,13 @@ public class ConcurrentPoolLifecycleTest {
         AtomicBoolean rejectBeforeAcquire = new AtomicBoolean(false);
         PoolMemberFactory<TrackedMember> factory = new PoolMemberFactory<TrackedMember>() {
             @Override
-            public TrackedMember create() throws Exception {
-                return base.create();
+            public TrackedMember acquire() throws Exception {
+                return base.acquire();
             }
 
             @Override
-            public void destroy(TrackedMember member) throws Exception {
-                base.destroy(member);
+            public void release(TrackedMember member) throws Exception {
+                base.release(member);
             }
 
             @Override
@@ -857,18 +857,18 @@ public class ConcurrentPoolLifecycleTest {
         CountDownLatch releaseCreate = new CountDownLatch(1);
         PoolMemberFactory<TrackedMember> factory = new PoolMemberFactory<TrackedMember>() {
             @Override
-            public TrackedMember create() throws Exception {
+            public TrackedMember acquire() throws Exception {
                 if (firstCreateStarted.compareAndSet(false, true)) {
                     createEntered.countDown();
                     releaseCreate.await();
                     throw new IOException("first create failed");
                 }
-                return base.create();
+                return base.acquire();
             }
 
             @Override
-            public void destroy(TrackedMember member) throws Exception {
-                base.destroy(member);
+            public void release(TrackedMember member) throws Exception {
+                base.release(member);
             }
         };
         PoolConfig config = PoolConfig.builder()
@@ -1112,16 +1112,16 @@ public class ConcurrentPoolLifecycleTest {
         CountDownLatch firstCreateRelease = new CountDownLatch(1);
         PoolMemberFactory<TrackedMember> blockingFactory = new PoolMemberFactory<TrackedMember>() {
             @Override
-            public TrackedMember create() throws Exception {
+            public TrackedMember acquire() throws Exception {
                 if (firstCreateStarted.compareAndSet(false, true)) {
                     firstCreateRelease.await();
                 }
-                return base.create();
+                return base.acquire();
             }
 
             @Override
-            public void destroy(TrackedMember member) throws Exception {
-                base.destroy(member);
+            public void release(TrackedMember member) throws Exception {
+                base.release(member);
             }
         };
         PoolConfig config = PoolConfig.builder()
@@ -1370,7 +1370,7 @@ public class ConcurrentPoolLifecycleTest {
         private volatile boolean failDestroy = false;
 
         @Override
-        public TrackedMember create() throws Exception {
+        public TrackedMember acquire() throws Exception {
             TrackedMember member = new TrackedMember(idSeq.incrementAndGet());
             createCount.incrementAndGet();
             createdIds.add(member.getId());
@@ -1378,7 +1378,7 @@ public class ConcurrentPoolLifecycleTest {
         }
 
         @Override
-        public void destroy(TrackedMember member) throws Exception {
+        public void release(TrackedMember member) throws Exception {
             member.destroyed.set(true);
             if (destroyedIds.add(member.getId())) {
                 destroyCount.incrementAndGet();

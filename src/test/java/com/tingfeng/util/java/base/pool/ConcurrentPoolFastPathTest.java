@@ -179,7 +179,7 @@ public class ConcurrentPoolFastPathTest {
         CountDownLatch releaseCreate = new CountDownLatch(1);
         TrackingFactory factory = new TrackingFactory() {
             @Override
-            public TrackedMember create() throws Exception {
+            public TrackedMember acquire() throws Exception {
                 if (firstCreateStarted.compareAndSet(false, true)) {
                     createEntered.countDown();
                     if (!releaseCreate.await(2, TimeUnit.SECONDS)) {
@@ -187,7 +187,7 @@ public class ConcurrentPoolFastPathTest {
                     }
                     throw new IOException("first create failed");
                 }
-                return super.create();
+                return super.acquire();
             }
         };
         ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
@@ -279,29 +279,29 @@ public class ConcurrentPoolFastPathTest {
                 fixedConfig(1, 1, 0, 0), factory)) {
             Integer first = pool.acquire();
             Assert.assertEquals(Integer.valueOf(1), first);
-            assertEvents(factory, "create:1", "beforeAcquire:1", "afterAcquire:1");
+            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1");
 
             pool.release(first);
-            assertEvents(factory, "create:1", "beforeAcquire:1", "afterAcquire:1",
+            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "afterRelease:1");
 
             Integer second = pool.acquire();
             Assert.assertSame(first, second);
-            assertEvents(factory, "create:1", "beforeAcquire:1", "afterAcquire:1",
+            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "afterRelease:1",
                     "beforeAcquire:1", "afterAcquire:1");
             Assert.assertEquals(1, pool.stats().getCreatedCount());
 
             pool.release(second);
-            assertEvents(factory, "create:1", "beforeAcquire:1", "afterAcquire:1",
+            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "afterRelease:1",
                     "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "afterRelease:1");
         }
-        assertEvents(factory, "create:1", "beforeAcquire:1", "afterAcquire:1",
+        assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                 "beforeRelease:1", "afterRelease:1",
                 "beforeAcquire:1", "afterAcquire:1",
-                "beforeRelease:1", "afterRelease:1", "destroy:1");
+                "beforeRelease:1", "afterRelease:1", "release:1");
     }
 
     @Test
@@ -322,9 +322,9 @@ public class ConcurrentPoolFastPathTest {
             Integer second = pool.acquire();
             Assert.assertEquals(Integer.valueOf(2), second);
             Assert.assertNotSame(first, second);
-            assertEvents(factory, "create:1", "beforeAcquire:1", "afterAcquire:1",
+            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "afterRelease:1",
-                    "beforeAcquire:1", "destroy:1", "create:2", "beforeAcquire:2", "afterAcquire:2");
+                    "beforeAcquire:1", "release:1", "acquire:2", "beforeAcquire:2", "afterAcquire:2");
             PoolStats s = pool.stats();
             Assert.assertEquals(2, s.getCreatedCount());
             Assert.assertEquals(1, s.getDestroyedCount());
@@ -354,8 +354,8 @@ public class ConcurrentPoolFastPathTest {
 
             Integer second = pool.acquire();
             Assert.assertEquals(Integer.valueOf(2), second);
-            Assert.assertTrue(factory.events.contains("destroy:1"));
-            Assert.assertTrue(factory.events.indexOf("destroy:1") < factory.events.indexOf("create:2"));
+            Assert.assertTrue(factory.events.contains("release:1"));
+            Assert.assertTrue(factory.events.indexOf("release:1") < factory.events.indexOf("acquire:2"));
             Assert.assertEquals(2, pool.stats().getCreatedCount());
             Assert.assertEquals(1, pool.stats().getDestroyedCount());
             pool.release(second);
@@ -387,7 +387,7 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertFalse("不应挂起循环重试", outcome.isTimedOut());
             Assert.assertEquals("thrown", outcome.getResult());
             Assert.assertTrue(caught.get() instanceof PoolException);
-            assertEvents(factory, "create:1", "beforeAcquire:1", "destroy:1");
+            assertEvents(factory, "acquire:1", "beforeAcquire:1", "release:1");
             PoolStats afterFailure = pool.stats();
             Assert.assertEquals(1, afterFailure.getCreatedCount());
             Assert.assertEquals(1, afterFailure.getDestroyedCount());
@@ -430,7 +430,7 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertFalse(outcome.isTimedOut());
             Assert.assertEquals("thrown", outcome.getResult());
             Assert.assertTrue(caught.get() instanceof PoolException);
-            Assert.assertEquals("destroy:1", factory.events.get(factory.events.size() - 1));
+            Assert.assertEquals("release:1", factory.events.get(factory.events.size() - 1));
             Assert.assertEquals(1, pool.stats().getDestroyedCount());
             Assert.assertEquals(0, pool.stats().getPoolSize());
 
@@ -454,8 +454,8 @@ public class ConcurrentPoolFastPathTest {
                 fixedConfig(1, 1, 0, 0), factory)) {
             Integer first = pool.acquire();
             pool.release(first);
-            assertEvents(factory, "create:1", "beforeAcquire:1", "afterAcquire:1",
-                    "beforeRelease:1", "destroy:1", "afterRelease:1");
+            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
+                    "beforeRelease:1", "release:1", "afterRelease:1");
             PoolStats s = pool.stats();
             Assert.assertEquals(0, s.getPoolSize());
             Assert.assertEquals(0, s.getIdleCount());
@@ -485,8 +485,8 @@ public class ConcurrentPoolFastPathTest {
                 fixedConfig(1, 1, 0, 0), factory)) {
             Integer first = pool.acquire();
             pool.release(first);
-            assertEvents(factory, "create:1", "beforeAcquire:1", "afterAcquire:1",
-                    "beforeRelease:1", "destroy:1", "afterRelease:1");
+            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
+                    "beforeRelease:1", "release:1", "afterRelease:1");
             Assert.assertEquals(0, pool.stats().getPoolSize());
 
             Integer second = pool.acquire();
@@ -531,11 +531,11 @@ public class ConcurrentPoolFastPathTest {
         AtomicBoolean failOnce = new AtomicBoolean(true);
         RecordingFactory factory = new RecordingFactory() {
             @Override
-            public Integer create() throws Exception {
+            public Integer acquire() throws Exception {
                 if (failOnce.compareAndSet(true, false)) {
                     throw new IOException("create failed");
                 }
-                return super.create();
+                return super.acquire();
             }
         };
         try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
@@ -572,8 +572,8 @@ public class ConcurrentPoolFastPathTest {
     public void testDestroyFailureIsolatedAndShutdownContinues() throws Exception {
         RecordingFactory factory = new RecordingFactory() {
             @Override
-            public void destroy(Integer member) throws Exception {
-                super.destroy(member);
+            public void release(Integer member) throws Exception {
+                super.release(member);
                 if (member.intValue() == 1) {
                     throw new IllegalStateException("destroy failed");
                 }
@@ -591,14 +591,14 @@ public class ConcurrentPoolFastPathTest {
             Integer first = pool.acquire();
             Integer second = pool.acquire();
             pool.release(first);
-            Assert.assertTrue(factory.events.contains("destroy:1"));
+            Assert.assertTrue(factory.events.contains("release:1"));
             pool.release(second);
 
             pool.shutdownNow();
             Assert.assertTrue("destroy 异常不应阻止终止",
                     pool.awaitTermination(1500, TimeUnit.MILLISECONDS));
             Assert.assertTrue(pool.isTerminated());
-            Assert.assertTrue(factory.events.contains("destroy:2"));
+            Assert.assertTrue(factory.events.contains("release:2"));
             PoolStats stats = pool.stats();
             Assert.assertEquals(0, stats.getPoolSize());
             Assert.assertEquals(0, stats.getActiveCount());
@@ -1254,14 +1254,14 @@ public class ConcurrentPoolFastPathTest {
                 new ConcurrentHashMap<Integer, Boolean>());
 
         @Override
-        public TrackedMember create() throws Exception {
+        public TrackedMember acquire() throws Exception {
             TrackedMember member = new TrackedMember(idSeq.incrementAndGet());
             createdIds.add(member.getId());
             return member;
         }
 
         @Override
-        public void destroy(TrackedMember member) {
+        public void release(TrackedMember member) {
             member.destroyed.set(true);
             destroyedIds.add(member.getId());
         }
@@ -1272,15 +1272,15 @@ public class ConcurrentPoolFastPathTest {
         final List<String> events = Collections.synchronizedList(new ArrayList<String>());
 
         @Override
-        public Integer create() throws Exception {
+        public Integer acquire() throws Exception {
             int id = idGen.incrementAndGet();
-            events.add("create:" + id);
+            events.add("acquire:" + id);
             return id;
         }
 
         @Override
-        public void destroy(Integer member) throws Exception {
-            events.add("destroy:" + member);
+        public void release(Integer member) throws Exception {
+            events.add("release:" + member);
         }
 
         @Override

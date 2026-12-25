@@ -34,12 +34,12 @@ public class ConcurrentPoolPolicyTest {
     private static PoolMemberFactory<Object> simpleFactory() {
         return new PoolMemberFactory<Object>() {
             @Override
-            public Object create() {
+            public Object acquire() {
                 return new Object();
             }
 
             @Override
-            public void destroy(Object member) {
+            public void release(Object member) {
             }
         };
     }

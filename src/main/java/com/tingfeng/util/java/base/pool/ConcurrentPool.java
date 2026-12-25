@@ -360,18 +360,18 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
     }
 
     /**
-     * 预创建 1 个核心成员。
+     * 预先获取 1 个核心成员。
      *
-     * @return 成功创建返回 {@code true}；核心已满或池非运行状态返回 {@code false}
+     * @return 成功获取返回 {@code true}；核心已满或池非运行状态返回 {@code false}
      */
     public boolean prestartCoreMember() {
         return prestartCoreMembers(1) > 0;
     }
 
     /**
-     * 预创建所有核心成员。
+     * 预先获取所有核心成员。
      *
-     * @return 实际创建的成员数量
+     * @return 实际获取的成员数量
      */
     public int prestartAllCoreMembers() {
         return prestartCoreMembers(Integer.MAX_VALUE);
@@ -643,14 +643,14 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
         }
         T member;
         try {
-            member = factory.create();
+            member = factory.acquire();
         } catch (Throwable t) {
             creationFailed();
-            throw new PoolException("create pool member failed", t);
+            throw new PoolException("acquire pool member failed", t);
         }
         if (member == null) {
             creationFailed();
-            throw new PoolException("create pool member returned null");
+            throw new PoolException("acquire pool member returned null");
         }
 
         long now = expiryEnabled ? System.nanoTime() : 0L;
@@ -934,9 +934,9 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
 
     private void destroyMemberSilently(T member) {
         try {
-            factory.destroy(member);
+            factory.release(member);
         } catch (Throwable t) {
-            LogUtils.error("destroy pool member failed", t);
+            LogUtils.error("release pool member failed", t);
         }
     }
 
@@ -990,14 +990,14 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
 
             T member;
             try {
-                member = factory.create();
+                member = factory.acquire();
             } catch (Throwable t) {
                 creationFailed();
-                throw new PoolException("create pool member failed", t);
+                throw new PoolException("acquire pool member failed", t);
             }
             if (member == null) {
                 creationFailed();
-                throw new PoolException("create pool member returned null");
+                throw new PoolException("acquire pool member returned null");
             }
 
             long now = expiryEnabled ? System.nanoTime() : 0L;

@@ -178,17 +178,17 @@ public class ConcurrentPoolConcurrencyTest {
 
         PoolMemberFactory<LeaseMember> slowFactory = new PoolMemberFactory<LeaseMember>() {
             @Override
-            public LeaseMember create() throws Exception {
+            public LeaseMember acquire() throws Exception {
                 if (createCalls.incrementAndGet() > 1) {
                     createEntered.countDown();
                     unblockCreate.await();
                 }
-                return base.create();
+                return base.acquire();
             }
 
             @Override
-            public void destroy(LeaseMember member) throws Exception {
-                base.destroy(member);
+            public void release(LeaseMember member) throws Exception {
+                base.release(member);
             }
         };
 
@@ -568,14 +568,14 @@ public class ConcurrentPoolConcurrencyTest {
         private final Map<Integer, AtomicInteger> destroyCounts = new ConcurrentHashMap<>();
 
         @Override
-        public LeaseMember create() throws Exception {
+        public LeaseMember acquire() throws Exception {
             LeaseMember member = new LeaseMember(idSeq.incrementAndGet());
             createdIds.add(member.id);
             return member;
         }
 
         @Override
-        public void destroy(LeaseMember member) throws Exception {
+        public void release(LeaseMember member) throws Exception {
             member.destroyed.set(true);
             destroyedIds.add(member.id);
             AtomicInteger count = destroyCounts.computeIfAbsent(member.id, k -> new AtomicInteger());

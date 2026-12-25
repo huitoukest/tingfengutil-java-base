@@ -36,12 +36,12 @@ public class ConcurrentPoolPerformanceTest {
     private static PoolMemberFactory<Slot> newFactory() {
         return new PoolMemberFactory<Slot>() {
             @Override
-            public Slot create() {
+            public Slot acquire() {
                 return new Slot();
             }
 
             @Override
-            public void destroy(Slot member) {
+            public void release(Slot member) {
             }
         };
     }

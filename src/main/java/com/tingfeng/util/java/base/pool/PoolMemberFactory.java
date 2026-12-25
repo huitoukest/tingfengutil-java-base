@@ -1,18 +1,20 @@
 package com.tingfeng.util.java.base.pool;
 
 /**
- * 池成员生命周期工厂。
+ * 池成员获取与释放工厂。
  *
- * <p>只有 {@link #create()} 与 {@link #destroy(Object)} 必须由实现类提供；
- * 其余方法均为可选钩子，接口提供默认实现，实现类按需覆写即可。</p>
+ * <p>池只关心成员资源的获取与释放，不关心资源是新建、复用还是来自底层资源池；
+ * 是否创建、如何创建、如何回收均由实现方自行决定。实现类必须提供
+ * {@link #acquire()} 与 {@link #release(Object)}，其余方法均为可选钩子，
+ * 接口提供默认实现，实现类按需覆写即可。</p>
  *
  * <p>钩子调用约定：</p>
  * <ul>
- *     <li>{@link #beforeAcquire(Object)} 在成员交给调用方之前调用（新建成员和复用成员都会调用），
- *     返回 {@code false} 或抛异常表示成员不可用：空闲成员会被销毁并重试，新建成员会被销毁并使本次借用失败。</li>
+ *     <li>{@link #beforeAcquire(Object)} 在成员交给调用方之前调用（新获取的成员和复用的成员都会调用），
+ *     返回 {@code false} 或抛异常表示成员不可用：空闲成员会被释放并重试，新获取的成员会被释放并使本次借用失败。</li>
  *     <li>{@link #afterAcquire(Object)} / {@link #afterRelease(Object)} 是观察钩子，异常会被隔离记录，
  *     不影响借用/归还结果。</li>
- *     <li>{@link #beforeRelease(Object)} 在成员回池之前调用，返回 {@code false} 或抛异常表示成员应被销毁，
+ *     <li>{@link #beforeRelease(Object)} 在成员回池之前调用，返回 {@code false} 或抛异常表示成员应被释放，
  *     不会回收到空闲队列。</li>
  * </ul>
  *
@@ -25,20 +27,24 @@ package com.tingfeng.util.java.base.pool;
 public interface PoolMemberFactory<T> {
 
     /**
-     * 物理创建一个成员
+     * 获取一个成员资源。
      *
-     * @return 新成员
-     * @throws Exception 创建失败
+     * <p>实现方可以创建新资源，也可以从底层对象池/缓存中取得已有资源，由业务方自行决定。</p>
+     *
+     * @return 可用成员
+     * @throws Exception 获取失败
      */
-    T create() throws Exception;
+    T acquire() throws Exception;
 
     /**
-     * 物理销毁一个成员
+     * 释放一个成员资源。
      *
-     * @param member 待销毁成员
-     * @throws Exception 销毁失败
+     * <p>实现方可以关闭/销毁资源，也可以归还给底层对象池/缓存，由业务方自行决定。</p>
+     *
+     * @param member 待释放成员
+     * @throws Exception 释放失败
      */
-    void destroy(T member) throws Exception;
+    void release(T member) throws Exception;
 
     /**
      * 借用前钩子：校验、激活或重置成员
@@ -63,7 +69,7 @@ public interface PoolMemberFactory<T> {
      * 归还前钩子：回滚、清理或重置成员
      *
      * @param member 待归还成员
-     * @return {@code true} 表示可以回池；{@code false} 表示应销毁
+     * @return {@code true} 表示可以回池；{@code false} 表示应释放
      * @throws Exception 清理失败，等价于返回 {@code false}
      */
     default boolean beforeRelease(T member) throws Exception {
