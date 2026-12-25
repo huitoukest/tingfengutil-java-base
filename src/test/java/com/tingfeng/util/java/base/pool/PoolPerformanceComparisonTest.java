@@ -93,7 +93,7 @@ public class PoolPerformanceComparisonTest {
     }
 
     private static double measureNewFixed(final int poolSize, final int mode, int cycles) {
-        final ResourcePool<Slot> pool = Pools.newFixedPool(poolSize, newFactory());
+        final Pool<Slot> pool = Pools.newFixedPool(poolSize, newFactory());
         try {
             return measure("new-fixed size=" + poolSize + " mode=" + mode, cycles, 2, 3,
                     (t, c) -> pool.run(s -> s.work(mode)));
@@ -103,7 +103,7 @@ public class PoolPerformanceComparisonTest {
     }
 
     private static double measureNewSimple(final int poolSize, final int mode, int cycles) {
-        final ResourcePool<Slot> pool = Pools.newSimplePool(poolSize, newFactory());
+        final Pool<Slot> pool = Pools.newSimplePool(poolSize, newFactory());
         try {
             return measure("new-simple size=" + poolSize + " mode=" + mode, cycles, 2, 3,
                     (t, c) -> pool.run(s -> s.work(mode)));
@@ -125,8 +125,8 @@ public class PoolPerformanceComparisonTest {
         double legacyFixed8Mode1 = measureLegacyFixed(8, 1, 50_000);
         double newFixed8Mode1 = measureNewFixed(8, 1, 50_000);
 
-        double legacyFixed4 = measureLegacyFixed(4, 0, 5_000);
-        double newFixed4 = measureNewFixed(4, 0, 5_000);
+        double legacyFixed4 = measureLegacyFixed(4, 0, 20_000);
+        double newFixed4 = measureNewFixed(4, 0, 20_000);
 
         double newSimple8 = measureNewSimple(8, 0, 50_000);
         double newSimple8Mode1 = measureNewSimple(8, 1, 50_000);

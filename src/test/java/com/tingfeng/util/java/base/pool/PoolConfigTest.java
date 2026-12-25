@@ -199,7 +199,7 @@ public class PoolConfigTest {
     @Test
     public void testSimplePoolIsLazyAndHasNoMaintenanceThread() throws Exception {
         Assert.assertTrue("测试开始前不应有残留维护线程", awaitNoMaintenanceThread(1000));
-        ResourcePool<Object> pool = Pools.newSimplePool(3, simpleFactory());
+        Pool<Object> pool = Pools.newSimplePool(3, simpleFactory());
         try {
             PoolStats stats = pool.stats();
             Assert.assertEquals(3, stats.getCorePoolSize());
@@ -232,7 +232,7 @@ public class PoolConfigTest {
     @Test
     public void testFixedPoolPrecreatesMembersAndHasNoMaintenanceThread() throws Exception {
         Assert.assertTrue("测试开始前不应有残留维护线程", awaitNoMaintenanceThread(1000));
-        ResourcePool<Object> pool = Pools.newFixedPool(3, simpleFactory());
+        Pool<Object> pool = Pools.newFixedPool(3, simpleFactory());
         try {
             PoolStats stats = pool.stats();
             Assert.assertEquals(3, stats.getCorePoolSize());
