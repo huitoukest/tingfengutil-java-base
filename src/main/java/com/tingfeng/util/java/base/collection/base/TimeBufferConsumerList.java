@@ -1,19 +1,25 @@
 package com.tingfeng.util.java.base.collection.base;
 
-import com.tingfeng.util.java.base.collection.base.BaseTimeBufferConsumerCollection;
-
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
  * 线程安全，基于时间和缓冲区触发消费的 List
  *
+ * <p>add 路径使用线程本地缓冲（Slot）避免全局锁竞争；缓冲达到 batchSize 时将完整批次放入
+ * {@link ConcurrentLinkedQueue}，由 consumerIfMatch 或后台检查线程统一消费。超过 maxHoldMs
+ * 时 consumerIfMatch 会把各线程本地缓冲中的残余元素一并转入批次队列并消费。</p>
+ *
  * @param <T> 元素类型
  */
 public class TimeBufferConsumerList<T> extends BaseTimeBufferConsumerCollection<T> {
+
+    private static final class Slot<E> {
+        final List<E> items = new ArrayList<E>();
+    }
 
     private final int batchSize;
     private final Consumer<List<T>> consumer;
@@ -23,9 +29,18 @@ public class TimeBufferConsumerList<T> extends BaseTimeBufferConsumerCollection<
      */
     private final boolean consumerIfMatchWhenAdd;
 
-    private LinkedList<List<T>> buffer = new LinkedList<>() ;
-    private List<T> currentBuffer = new ArrayList<>();
+    private final ConcurrentLinkedQueue<List<T>> batches = new ConcurrentLinkedQueue<List<T>>();
+    private final CopyOnWriteArrayList<Slot<T>> slots = new CopyOnWriteArrayList<Slot<T>>();
+    private final ThreadLocal<Slot<T>> localSlot = new ThreadLocal<Slot<T>>() {
+        @Override
+        protected Slot<T> initialValue() {
+            Slot<T> slot = new Slot<T>();
+            slots.add(slot);
+            return slot;
+        }
+    };
     private volatile long lastConsumerTime = System.currentTimeMillis();
+    private volatile boolean initialized;
 
     /**
      * if the add elements size >= batchSize, or maxHoldMs milliseconds elapsed and 0 <= elements size ;
@@ -45,6 +60,7 @@ public class TimeBufferConsumerList<T> extends BaseTimeBufferConsumerCollection<
         this.maxHoldMs = maxHoldMs;
         this.consumer = consumer;
         this.consumerIfMatchWhenAdd = consumerIfMatchWhenAdd;
+        this.initialized = true;
     }
     /**
      * if the add elements size >= batchSize, or maxHoldMs milliseconds elapsed and 0 <= elements size ;
@@ -64,50 +80,45 @@ public class TimeBufferConsumerList<T> extends BaseTimeBufferConsumerCollection<
 
     @Override
     public void add(T t) {
-        synchronized(this.buffer) {
-            this.currentBuffer.add(t);
-            if(this.currentBuffer.size() >= batchSize){
-                this.buffer.add(new ArrayList<>(this.currentBuffer));
-                this.currentBuffer.clear();
+        Slot<T> slot = localSlot.get();
+        synchronized (slot) {
+            slot.items.add(t);
+            if (slot.items.size() >= batchSize) {
+                batches.add(new ArrayList<T>(slot.items));
+                slot.items.clear();
             }
         }
-        if(consumerIfMatchWhenAdd) {
+        if (consumerIfMatchWhenAdd) {
             consumerIfMatch();
         }
     }
 
     @Override
     public void consumerIfMatch() {
-        List<T> consumerList = Collections.emptyList();
+        if (!initialized) {
+            return;
+        }
         boolean timeMatch = System.currentTimeMillis() - lastConsumerTime >= maxHoldMs;
-        List<T> firstList;
-        synchronized(this.buffer) {
-            if(timeMatch){
-                this.buffer.add(new ArrayList<>(this.currentBuffer));
-                this.currentBuffer.clear();
-            }
-            firstList = this.buffer.stream().findFirst().orElse(Collections.emptyList());
-            if(timeMatch || firstList.size() >= batchSize) {
-                consumerList = firstList;
-                this.buffer.removeFirst();
-            }
-        }
-        if(!consumerList.isEmpty()) {
-            this.consumer.accept(consumerList);
-            lastConsumerTime = System.currentTimeMillis();
-        }
-        while(!consumerIfMatchWhenAdd){
-            synchronized(this.buffer) {
-                firstList = this.buffer.peekFirst();
-                if (firstList != null && firstList.size() >= batchSize) {
-                    consumerList = firstList;
-                    this.buffer.removeFirst();
-                    this.consumer.accept(consumerList);
-                    lastConsumerTime = System.currentTimeMillis();
-                } else {
-                    break;
+        if (timeMatch) {
+            for (Slot<T> slot : slots) {
+                synchronized (slot) {
+                    if (!slot.items.isEmpty()) {
+                        batches.add(new ArrayList<T>(slot.items));
+                        slot.items.clear();
+                    }
                 }
             }
+        }
+        for (;;) {
+            List<T> batch = batches.poll();
+            if (batch == null) {
+                break;
+            }
+            if (batch.isEmpty()) {
+                continue;
+            }
+            consumer.accept(batch);
+            lastConsumerTime = System.currentTimeMillis();
         }
     }
 }

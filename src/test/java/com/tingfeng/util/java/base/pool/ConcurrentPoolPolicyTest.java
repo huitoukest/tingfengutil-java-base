@@ -3,10 +3,6 @@ package com.tingfeng.util.java.base.pool;
 import com.tingfeng.util.java.base.common.utils.TestUtils;
 import com.tingfeng.util.java.base.lang.base.DeadlockResult;
 import com.tingfeng.util.java.base.lang.base.ExpectedInterruptBehavior;
-import com.tingfeng.util.java.base.lang.exception.PoolAcquireTimeoutException;
-import com.tingfeng.util.java.base.lang.exception.PoolException;
-import com.tingfeng.util.java.base.lang.exception.PoolRejectedException;
-import com.tingfeng.util.java.base.lang.exception.PoolShutdownException;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -21,7 +17,7 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * 创建策略、等待队列、超时、中断与统计行为测试
  */
-public class ResourcePoolPolicyTest {
+public class ConcurrentPoolPolicyTest {
 
     private static PoolConfig config(MemberCreationPolicy policy, int core, int max, int queue, long acquireTimeoutMs) {
         return PoolConfig.builder()
@@ -153,7 +149,7 @@ public class ResourcePoolPolicyTest {
 
     @Test
     public void testQueueFirstFullScenario() {
-        ResourcePool<Object> pool = new ResourcePool<>(
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.QUEUE_FIRST, 2, 5, 3, 0), simpleFactory());
         try (Cleanup c = new Cleanup(pool)) {
             Object o1 = pool.acquire();
@@ -241,7 +237,7 @@ public class ResourcePoolPolicyTest {
 
     @Test
     public void testMaxMemberFirstFullScenario() {
-        ResourcePool<Object> pool = new ResourcePool<>(
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.MAX_MEMBER_FIRST, 2, 5, 3, 0), simpleFactory());
         try (Cleanup c = new Cleanup(pool)) {
             Object o1 = pool.acquire();
@@ -312,7 +308,7 @@ public class ResourcePoolPolicyTest {
     @Test
     public void testCoreEqualsMaxBehavesSameForBothPolicies() {
         for (MemberCreationPolicy policy : MemberCreationPolicy.values()) {
-            ResourcePool<Object> pool = new ResourcePool<>(
+            ConcurrentPool<Object> pool = new ConcurrentPool<>(
                     config(policy, 2, 2, 1, 0), simpleFactory());
             try (Cleanup c = new Cleanup(pool)) {
                 Object a = pool.acquire();
@@ -341,7 +337,7 @@ public class ResourcePoolPolicyTest {
 
     @Test
     public void testCoreZeroBootstrapThenNoQueueCreatesUpToMax() {
-        ResourcePool<Object> pool = new ResourcePool<>(
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.QUEUE_FIRST, 0, 2, 0, 0), simpleFactory());
         try (Cleanup c = new Cleanup(pool)) {
             Assert.assertEquals(0, pool.stats().getPoolSize());
@@ -362,14 +358,15 @@ public class ResourcePoolPolicyTest {
             c.release(first);
             c.release(second);
             Assert.assertEquals(2, pool.stats().getIdleCount());
-            Assert.assertSame(first, pool.acquire());
+            // 线程本地空闲缓存为 LIFO，后归还的成员优先复用
+            Assert.assertSame(second, pool.acquire());
             Assert.assertEquals(2, pool.stats().getCreatedCount());
         }
     }
 
     @Test
     public void testCoreZeroBootstrapThenFollowsCoreZeroQueueRule() {
-        ResourcePool<Object> pool = new ResourcePool<>(
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.QUEUE_FIRST, 0, 2, 2, 0), simpleFactory());
         try (Cleanup c = new Cleanup(pool)) {
             Object first = pool.acquire();
@@ -392,7 +389,7 @@ public class ResourcePoolPolicyTest {
     @Test
     public void testQueueCapacityZeroNeverQueues() {
         for (MemberCreationPolicy policy : MemberCreationPolicy.values()) {
-            ResourcePool<Object> pool = new ResourcePool<>(
+            ConcurrentPool<Object> pool = new ConcurrentPool<>(
                     config(policy, 2, 3, 0, 0), simpleFactory());
             try (Cleanup c = new Cleanup(pool)) {
                 Object a = pool.acquire();
@@ -422,7 +419,7 @@ public class ResourcePoolPolicyTest {
 
     @Test
     public void testUnboundedQueueQueueFirstNeverExceedsCore() {
-        ResourcePool<Object> pool = new ResourcePool<>(
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.QUEUE_FIRST, 2, 5, Integer.MAX_VALUE, 0), simpleFactory());
         try (Cleanup c = new Cleanup(pool)) {
             Object a = pool.acquire();
@@ -452,7 +449,7 @@ public class ResourcePoolPolicyTest {
 
     @Test
     public void testTryAcquireTimeoutReleasesWaitSlotWithoutLosingQueuedWaiter() {
-        ResourcePool<Object> pool = new ResourcePool<>(
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 2, 5000), simpleFactory());
         try (Cleanup c = new Cleanup(pool)) {
             Object held = pool.acquire();
@@ -477,7 +474,7 @@ public class ResourcePoolPolicyTest {
 
     @Test
     public void testConfiguredAcquireTimeoutThrowsAndReleasesWaitSlot() {
-        ResourcePool<Object> pool = new ResourcePool<>(
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 2, 150), simpleFactory());
         try (Cleanup c = new Cleanup(pool)) {
             Object held = pool.acquire();
@@ -507,7 +504,7 @@ public class ResourcePoolPolicyTest {
 
     @Test
     public void testTryAcquireTimeoutZeroAndNegative() {
-        ResourcePool<Object> pool = new ResourcePool<>(
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 2, 0), simpleFactory());
         try (Cleanup c = new Cleanup(pool)) {
             try {
@@ -533,7 +530,7 @@ public class ResourcePoolPolicyTest {
 
     @Test
     public void testInterruptWhileWaitingRestoresFlagAndReleasesWaitSlot() {
-        ResourcePool<Object> pool = new ResourcePool<>(
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 2, 0), simpleFactory());
         try (Cleanup c = new Cleanup(pool)) {
             Object held = pool.acquire();
@@ -577,7 +574,7 @@ public class ResourcePoolPolicyTest {
 
     @Test
     public void testInterruptResponseHelperOnSaturatedPool() {
-        ResourcePool<Object> pool = new ResourcePool<>(
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 0, 0), simpleFactory());
         try (Cleanup c = new Cleanup(pool)) {
             Object held = pool.acquire();
@@ -595,7 +592,7 @@ public class ResourcePoolPolicyTest {
 
     @Test
     public void testReleaseHandsSameInstanceToQueueHeadInFifoOrder() {
-        ResourcePool<Object> pool = new ResourcePool<>(
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 3, 0), simpleFactory());
         try (Cleanup c = new Cleanup(pool)) {
             Object member = pool.acquire();
@@ -636,7 +633,7 @@ public class ResourcePoolPolicyTest {
 
     @Test
     public void testInvalidReleaseDoesNotChangeStats() {
-        ResourcePool<Object> pool = new ResourcePool<>(
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 0, 0), simpleFactory());
         try (Cleanup c = new Cleanup(pool)) {
             Object member = pool.acquire();
@@ -662,7 +659,7 @@ public class ResourcePoolPolicyTest {
 
     @Test
     public void testStatsConservationAndLargestPoolSizeUnderConcurrency() throws Exception {
-        ResourcePool<Object> pool = new ResourcePool<>(
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.MAX_MEMBER_FIRST, 2, 4, 2, 0), simpleFactory());
         try (Cleanup c = new Cleanup(pool)) {
             TestUtils.runConcurrentTest(8, 30, (t, cycle) -> {
@@ -714,7 +711,7 @@ public class ResourcePoolPolicyTest {
 
     @Test
     public void testShutdownRejectsAcquireAndDestroysAllMembers() throws Exception {
-        ResourcePool<Object> pool = new ResourcePool<>(
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.QUEUE_FIRST, 2, 2, 0, 0), simpleFactory());
         try {
             Assert.assertEquals(2, pool.prestartAllCoreMembers());
@@ -744,7 +741,7 @@ public class ResourcePoolPolicyTest {
 
     @Test
     public void testShutdownNowWakesWaiterAndTerminates() throws Exception {
-        ResourcePool<Object> pool = new ResourcePool<>(
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 2, 0), simpleFactory());
         try (Cleanup c = new Cleanup(pool)) {
             Object held = pool.acquire();
@@ -770,8 +767,8 @@ public class ResourcePoolPolicyTest {
 
     @Test
     public void testCloseAutoCloseableShutsDownPool() throws Exception {
-        ResourcePool<Object> pool;
-        try (ResourcePool<Object> autoPool = new ResourcePool<>(
+        ConcurrentPool<Object> pool;
+        try (ConcurrentPool<Object> autoPool = new ConcurrentPool<>(
                 config(MemberCreationPolicy.QUEUE_FIRST, 2, 2, 0, 0), simpleFactory())) {
             pool = autoPool;
             Object first = autoPool.acquire();

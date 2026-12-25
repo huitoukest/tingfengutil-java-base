@@ -2,7 +2,6 @@ package com.tingfeng.util.java.base.pool;
 
 import com.tingfeng.util.java.base.common.utils.TestUtils;
 import com.tingfeng.util.java.base.lang.base.DeadlockResult;
-import com.tingfeng.util.java.base.lang.exception.PoolException;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -20,7 +19,7 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * PoolMemberFactory 钩子与异常隔离测试
  */
-public class ResourcePoolHookTest {
+public class ConcurrentPoolHookTest {
 
     private static PoolConfig config(int core, int max, int queue) {
         return PoolConfig.builder()
@@ -110,7 +109,7 @@ public class ResourcePoolHookTest {
     @Test
     public void testHookOrderForCreateReuseAndRelease() throws Exception {
         RecordingFactory factory = new RecordingFactory();
-        try (ResourcePool<Integer> pool = new ResourcePool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
             Integer first = pool.acquire();
             Assert.assertEquals(Integer.valueOf(1), first);
             assertEvents(factory, "create:1", "beforeAcquire:1", "afterAcquire:1");
@@ -142,7 +141,7 @@ public class ResourcePoolHookTest {
             public void destroy(Object member) {
             }
         };
-        try (ResourcePool<Object> pool = new ResourcePool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Object> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
             Object member = pool.acquire();
             Assert.assertNotNull(member);
             pool.release(member);
@@ -166,7 +165,7 @@ public class ResourcePoolHookTest {
                 return acquireChecks.incrementAndGet() != 2;
             }
         };
-        try (ResourcePool<Integer> pool = new ResourcePool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
             Integer first = pool.acquire();
             pool.release(first);
 
@@ -199,7 +198,7 @@ public class ResourcePoolHookTest {
                 return true;
             }
         };
-        try (ResourcePool<Integer> pool = new ResourcePool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
             Integer first = pool.acquire();
             pool.release(first);
 
@@ -223,7 +222,7 @@ public class ResourcePoolHookTest {
                 return !reject.get();
             }
         };
-        try (ResourcePool<Integer> pool = new ResourcePool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
             String outcome = TestUtils.runWithTimeout(() -> {
                 try {
                     pool.acquire();
@@ -263,7 +262,7 @@ public class ResourcePoolHookTest {
                 return true;
             }
         };
-        try (ResourcePool<Integer> pool = new ResourcePool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
             AtomicReference<Throwable> caught = new AtomicReference<>();
             String outcome = TestUtils.runWithTimeout(() -> {
                 try {
@@ -296,7 +295,7 @@ public class ResourcePoolHookTest {
                 return member.intValue() != 1;
             }
         };
-        try (ResourcePool<Integer> pool = new ResourcePool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
             Integer first = pool.acquire();
             pool.release(first);
             assertEvents(factory, "create:1", "beforeAcquire:1", "afterAcquire:1",
@@ -327,7 +326,7 @@ public class ResourcePoolHookTest {
                 return true;
             }
         };
-        try (ResourcePool<Integer> pool = new ResourcePool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
             Integer first = pool.acquire();
             pool.release(first);
             assertEvents(factory, "create:1", "beforeAcquire:1", "afterAcquire:1",
@@ -349,7 +348,7 @@ public class ResourcePoolHookTest {
                 throw new IllegalStateException("afterAcquire failed");
             }
         };
-        try (ResourcePool<Integer> pool = new ResourcePool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
             Integer first = pool.acquire();
             Assert.assertEquals(Integer.valueOf(1), first);
             pool.release(first);
@@ -370,7 +369,7 @@ public class ResourcePoolHookTest {
                 throw new IllegalStateException("afterRelease failed");
             }
         };
-        try (ResourcePool<Integer> pool = new ResourcePool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
             Integer first = pool.acquire();
             pool.release(first);
             Assert.assertEquals(1, pool.stats().getIdleCount());
@@ -395,7 +394,7 @@ public class ResourcePoolHookTest {
                 return super.create();
             }
         };
-        try (ResourcePool<Integer> pool = new ResourcePool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
             AtomicReference<Throwable> caught = new AtomicReference<>();
             String outcome = TestUtils.runWithTimeout(() -> {
                 try {
@@ -441,7 +440,7 @@ public class ResourcePoolHookTest {
                 return member.intValue() != 1;
             }
         };
-        ResourcePool<Integer> pool = new ResourcePool<>(config(1, 2, 0), factory);
+        ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 2, 0), factory);
         try {
             Integer first = pool.acquire();
             Integer second = pool.acquire();
@@ -478,7 +477,7 @@ public class ResourcePoolHookTest {
                 return super.beforeAcquire(member);
             }
         };
-        ResourcePool<Integer> pool = new ResourcePool<>(config(2, 2, 0), factory);
+        ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(2, 2, 0), factory);
         final AtomicReference<Integer> waiterResult = new AtomicReference<>();
         final AtomicReference<Throwable> waiterError = new AtomicReference<>();
         final CountDownLatch waiterDone = new CountDownLatch(1);
@@ -540,7 +539,7 @@ public class ResourcePoolHookTest {
                 return super.beforeRelease(member);
             }
         };
-        ResourcePool<Integer> pool = new ResourcePool<>(config(1, 2, 0), factory);
+        ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 2, 0), factory);
         final AtomicReference<Throwable> releaserError = new AtomicReference<>();
         final CountDownLatch releaserDone = new CountDownLatch(1);
         try {
@@ -584,7 +583,7 @@ public class ResourcePoolHookTest {
     @Test
     public void testRunAndAcceptReturnMemberOnCallbackException() throws Exception {
         RecordingFactory factory = new RecordingFactory();
-        try (ResourcePool<Integer> pool = new ResourcePool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
             final IllegalStateException runBoom = new IllegalStateException("run boom");
             try {
                 pool.run(m -> {
@@ -620,7 +619,7 @@ public class ResourcePoolHookTest {
     @Test
     public void testConcurrentHookStressNoDeadlock() throws Exception {
         RecordingFactory factory = new RecordingFactory();
-        ResourcePool<Integer> pool = new ResourcePool<>(config(2, 4, 2), factory);
+        ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(2, 4, 2), factory);
         try {
             TestUtils.runConcurrentTest(6, 25, (t, c) -> {
                 Integer member = pool.acquire();

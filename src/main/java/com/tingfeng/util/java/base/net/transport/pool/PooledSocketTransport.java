@@ -30,20 +30,22 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 纯 Java 8 Socket/SSLSocket HTTP/1.1 连接池传输实现（零第三方依赖）。
@@ -86,16 +88,23 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
     }
 
     private final PoolConfig poolConfig;
-    private final Object lock = new Object();
-    private final Map<PoolKey, RoutePool> pools = new HashMap<PoolKey, RoutePool>();
-    private final Map<Socket, PooledConnection> allConnections =
-            new IdentityHashMap<Socket, PooledConnection>();
+    /** 路由表并发化，避免 acquire/release 竞争全局锁 */
+    private final ConcurrentHashMap<PoolKey, RoutePool> pools =
+            new ConcurrentHashMap<PoolKey, RoutePool>();
+    /** Socket 为引用语义，ConcurrentHashMap 提供与 IdentityHashMap 等价的键身份 */
+    private final ConcurrentHashMap<Socket, PooledConnection> allConnections =
+            new ConcurrentHashMap<Socket, PooledConnection>();
+    private final Set<RoutePool> routesWithWaiters = ConcurrentHashMap.newKeySet();
+    /** 全局配额：空闲 + 在用 + 新建预占，严格不超过 maxTotal */
+    private final AtomicInteger globalPermits = new AtomicInteger();
+    /** 仅串行化新连接登记与 close()，不参与 acquire/release 热路径 */
+    private final ReentrantLock closeLock = new ReentrantLock();
+    private final AtomicBoolean closed = new AtomicBoolean(false);
 
-    private long createdCount;
-    private long reusedCount;
-    private long closedCount;
-    private long evictedCount;
-    private boolean closed;
+    private final AtomicLong createdCount = new AtomicLong();
+    private final AtomicLong reusedCount = new AtomicLong();
+    private final AtomicLong closedCount = new AtomicLong();
+    private final AtomicLong evictedCount = new AtomicLong();
 
     public PooledSocketTransport() {
         this(PoolConfig.defaults());
@@ -118,18 +127,21 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
      * @return 不可变统计快照
      */
     public PoolStats getPoolStats() {
-        synchronized (lock) {
-            int idle = 0;
-            int inUse = 0;
-            for (RoutePool route : pools.values()) {
+        int idle = 0;
+        int inUse = 0;
+        for (RoutePool route : pools.values()) {
+            route.lock.lock();
+            try {
                 idle += route.idle.size();
                 inUse += route.inUse;
+            } finally {
+                route.lock.unlock();
             }
-            int totalOpen = allConnections.size();
-            int active = totalOpen - idle;
-            return new PoolStats(createdCount, reusedCount, closedCount, evictedCount,
-                    idle, Math.max(0, active), totalOpen);
         }
+        int totalOpen = allConnections.size();
+        int active = totalOpen - idle;
+        return new PoolStats(createdCount.get(), reusedCount.get(), closedCount.get(), evictedCount.get(),
+                idle, Math.max(0, active), totalOpen);
     }
 
     /**
@@ -137,25 +149,38 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
      */
     @Override
     public void close() {
-        List<PooledConnection> toClose;
-        synchronized (lock) {
-            if (closed) {
-                return;
-            }
-            closed = true;
-            toClose = new ArrayList<PooledConnection>(allConnections.values());
-            allConnections.clear();
-            for (RoutePool route : pools.values()) {
-                route.idle.clear();
-                route.inUse = 0;
-            }
-            for (PooledConnection conn : toClose) {
-                conn.closed = true;
-                conn.inUse = false;
-                closedCount++;
-            }
-            lock.notifyAll();
+        if (!closed.compareAndSet(false, true)) {
+            return;
         }
+        List<PooledConnection> toClose = new ArrayList<PooledConnection>();
+        closeLock.lock();
+        try {
+            for (RoutePool route : pools.values()) {
+                route.lock.lock();
+                try {
+                    Iterator<PooledConnection> it = route.idle.iterator();
+                    while (it.hasNext()) {
+                        PooledConnection conn = it.next();
+                        it.remove();
+                        route.idleCount--;
+                        if (retirePoppedIdle(conn, false)) {
+                            toClose.add(conn);
+                        }
+                    }
+                    route.cancelAllWaitersLocked();
+                } finally {
+                    route.lock.unlock();
+                }
+            }
+            for (Map.Entry<Socket, PooledConnection> entry : allConnections.entrySet()) {
+                if (retireInUse(entry.getValue())) {
+                    toClose.add(entry.getValue());
+                }
+            }
+        } finally {
+            closeLock.unlock();
+        }
+        wakeRoutes();
         for (PooledConnection conn : toClose) {
             closeQuietly(conn.socket);
         }
@@ -237,9 +262,7 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
     // ==================== 池管理 ====================
 
     private boolean isClosed() {
-        synchronized (lock) {
-            return closed;
-        }
+        return closed.get();
     }
 
     private void checkOpen() throws IOException {
@@ -254,81 +277,146 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
         }
     }
 
+    private void checkAcquireState(RequestContext ctx, URL url, PoolKey key) throws IOException {
+        if (closed.get()) {
+            throw new IOException("transport closed");
+        }
+        if (ctx.cancelled.get()) {
+            throw new HttpCancelledException("HTTP request cancelled: " + url);
+        }
+        if (ctx.timedOut.get()) {
+            throw new HttpTimeoutException("HTTP call timeout: " + url);
+        }
+    }
+
+    private RoutePool getOrCreateRoute(PoolKey key) {
+        RoutePool route = pools.get(key);
+        if (route == null) {
+            RoutePool created = new RoutePool();
+            route = pools.putIfAbsent(key, created);
+            if (route == null) {
+                route = created;
+            }
+        }
+        return route;
+    }
+
+    private boolean incrementGlobalPermit() {
+        int maxTotal = poolConfig.getMaxTotal();
+        for (;;) {
+            int current = globalPermits.get();
+            if (current >= maxTotal) {
+                return false;
+            }
+            if (globalPermits.compareAndSet(current, current + 1)) {
+                return true;
+            }
+        }
+    }
+
+    private void wakeRoutes() {
+        for (RoutePool route : routesWithWaiters) {
+            route.lock.lock();
+            try {
+                route.wakeWaitersLocked();
+            } finally {
+                route.lock.unlock();
+            }
+        }
+    }
+
     /**
-     * 获取空闲连接；无可用空闲连接时预留新建配额并返回 null。
+     * 获取空闲连接或等待归还交接；无可用空闲连接且配额允许时预占配额并返回 null。
+     * 所有连接状态变更仅在路由级锁内完成，不参与全局锁竞争。
      */
     private PooledConnection acquireOrReserve(PoolKey key, long acquireTimeout,
                                               RequestContext ctx, URL url) throws IOException {
         long deadline = acquireTimeout > 0 ? System.nanoTime() + acquireTimeout * 1000000L : 0L;
         List<PooledConnection> evicted = new ArrayList<PooledConnection>();
+        RoutePool route = getOrCreateRoute(key);
+        Waiter waiter = new Waiter();
+        boolean registered = false;
+        PooledConnection abortedHandoff = null;
         try {
-            synchronized (lock) {
+            route.lock.lock();
+            try {
                 for (;;) {
-                    if (closed) {
-                        throw new IOException("transport closed");
+                    checkAcquireState(ctx, url, key);
+                    PooledConnection conn = pollIdleLocked(route, evicted);
+                    if (conn != null) {
+                        return conn;
                     }
-                    if (ctx.cancelled.get()) {
-                        throw new HttpCancelledException("HTTP request cancelled: " + url);
+                    // 先检查路由配额再 CAS 全局配额：两者均原子预占，绝不超限
+                    if (route.inUse + route.idleCount < poolConfig.getMaxPerRoute()
+                            && incrementGlobalPermit()) {
+                        route.inUse++;
+                        return null;
                     }
-                    if (ctx.timedOut.get()) {
-                        throw new HttpTimeoutException("HTTP call timeout: " + url);
+                    if (ctx.cancelled.get() || ctx.timedOut.get() || closed.get()) {
+                        continue;
                     }
-
-                    RoutePool route = pools.get(key);
-                    if (route != null) {
-                        evictExpiredIdleLocked(route, evicted);
-                        while (!route.idle.isEmpty()) {
-                            PooledConnection conn = route.idle.pollLast();
-                            if (conn.closed) {
-                                continue;
-                            }
-                            if (idleExpired(conn)) {
-                                markEvictedLocked(conn, route, evicted);
-                                continue;
-                            }
-                            conn.inUse = true;
-                            reusedCount++;
-                            conn.lastUsedNanos = System.nanoTime();
-                            return conn;
+                    // 在释放路由锁前登记等待者，避免与配额释放的唤醒竞争丢失
+                    if (!registered) {
+                        ctx.setWaiter(route, waiter);
+                        route.waiters.addLast(waiter);
+                        if (route.waiters.size() == 1) {
+                            routesWithWaiters.add(route);
                         }
-                        int totalOpen = allConnections.size();
-                        if (totalOpen < poolConfig.getMaxTotal()
-                                && route.inUse < poolConfig.getMaxPerRoute()) {
-                            route.inUse++;
-                            return null;
-                        }
-                    } else {
-                        if (allConnections.size() < poolConfig.getMaxTotal()) {
-                            route = new RoutePool();
-                            pools.put(key, route);
-                            route.inUse++;
-                            return null;
-                        }
+                        registered = true;
                     }
-
+                    if (waiter.cancelled) {
+                        continue; // 取消/超时/关闭已唤醒，下一轮 checkAcquireState 抛出
+                    }
                     if (acquireTimeout == 0L) {
-                        lock.wait();
+                        route.changed.await();
                     } else {
                         long remainingNanos = deadline - System.nanoTime();
                         if (remainingNanos <= 0L) {
                             throw new HttpTimeoutException(
                                     "pool acquire timeout after " + acquireTimeout + " ms for " + key);
                         }
-                        long millis = remainingNanos / 1000000L;
-                        int nanos = (int) (remainingNanos % 1000000L);
-                        lock.wait(millis, nanos);
+                        route.changed.await(remainingNanos, TimeUnit.NANOSECONDS);
+                    }
+                    if (waiter.handedOff != null) {
+                        PooledConnection hand = waiter.handedOff;
+                        waiter.handedOff = null;
+                        if (closed.get() || ctx.cancelled.get() || ctx.timedOut.get()) {
+                            abortedHandoff = hand;
+                            continue;
+                        }
+                        reusedCount.incrementAndGet();
+                        hand.lastUsedNanos = System.nanoTime();
+                        return hand;
                     }
                 }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                if (ctx.cancelled.get()) {
+                    throw new HttpCancelledException("HTTP request cancelled: " + url, e);
+                }
+                throw new IOException("interrupted while acquiring pooled connection for " + key, e);
+            } finally {
+                route.lock.unlock();
+                if (registered) {
+                    if (waiter.handedOff != null) {
+                        abortedHandoff = waiter.handedOff;
+                        waiter.handedOff = null;
+                    }
+                    if (route.waiters.remove(waiter) && route.waiters.isEmpty()) {
+                        routesWithWaiters.remove(route);
+                    }
+                }
+                ctx.setWaiter(null, null);
             }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            if (ctx.cancelled.get()) {
-                throw new HttpCancelledException("HTTP request cancelled: " + url, e);
-            }
-            throw new IOException("interrupted while acquiring pooled connection for " + key, e);
         } finally {
-            for (PooledConnection conn : evicted) {
-                closeQuietly(conn.socket);
+            if (!evicted.isEmpty()) {
+                for (PooledConnection old : evicted) {
+                    closeQuietly(old.socket);
+                }
+                wakeRoutes();
+            }
+            if (abortedHandoff != null) {
+                closeConnection(abortedHandoff);
             }
         }
     }
@@ -364,80 +452,161 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
 
     private PooledConnection registerNewConnection(PoolKey key, Socket socket, int ioBufferSize)
             throws IOException {
-        synchronized (lock) {
-            if (closed) {
+        closeLock.lock();
+        try {
+            if (closed.get()) {
                 throw new IOException("transport closed");
             }
             PooledConnection conn = new PooledConnection(key, socket, ioBufferSize);
             allConnections.put(socket, conn);
-            createdCount++;
+            createdCount.incrementAndGet();
             return conn;
+        } finally {
+            closeLock.unlock();
         }
     }
 
     private void releaseReservation(PoolKey key) {
-        synchronized (lock) {
-            RoutePool route = pools.get(key);
-            if (route != null && route.inUse > 0) {
+        RoutePool route = pools.get(key);
+        if (route == null) {
+            return;
+        }
+        boolean released = false;
+        route.lock.lock();
+        try {
+            if (route.inUse > 0) {
                 route.inUse--;
+                released = true;
             }
-            lock.notifyAll();
+        } finally {
+            route.lock.unlock();
+        }
+        if (released) {
+            globalPermits.decrementAndGet();
+            wakeRoutes();
         }
     }
 
     private void releaseConnection(PooledConnection conn, boolean reusable) {
+        RoutePool route = pools.get(conn.key);
+        if (route == null) {
+            closeConnection(conn);
+            return;
+        }
         List<PooledConnection> evicted = new ArrayList<PooledConnection>();
-        synchronized (lock) {
-            if (conn.closed || closed || !reusable) {
-                closeConnectionLocked(conn);
+        boolean retired = false;
+        boolean handedOff = false;
+        route.lock.lock();
+        try {
+            if (conn.closed || closed.get() || !reusable) {
+                retired = retireInUseLocked(conn, route);
             } else {
-                RoutePool route = pools.get(conn.key);
-                if (route == null) {
-                    closeConnectionLocked(conn);
+                Waiter waiter = route.waiters.pollFirst();
+                while (waiter != null && waiter.cancelled) {
+                    waiter = route.waiters.pollFirst();
+                }
+                if (waiter != null) {
+                    if (route.waiters.isEmpty()) {
+                        routesWithWaiters.remove(route);
+                    }
+                    // 直接交接：复用配额从归还者转移给等待者，不进入 idle
+                    waiter.handedOff = conn;
+                    waiter.cancelled = true;
+                    route.changed.signalAll();
+                    handedOff = true;
                 } else {
                     conn.inUse = false;
-                    if (route.inUse > 0) {
-                        route.inUse--;
-                    }
                     conn.lastUsedNanos = System.nanoTime();
                     route.idle.addLast(conn);
+                    route.idleCount++;
                     evictExpiredIdleLocked(route, evicted);
                 }
             }
-            lock.notifyAll();
+        } finally {
+            route.lock.unlock();
         }
-        for (PooledConnection old : evicted) {
-            closeQuietly(old.socket);
+        if (!evicted.isEmpty()) {
+            for (PooledConnection old : evicted) {
+                closeQuietly(old.socket);
+            }
+            wakeRoutes();
+        }
+        if (retired) {
+            wakeRoutes();
+            closeQuietly(conn.socket);
+        } else if (handedOff) {
+            // 交接完成，无需唤醒其他等待者
         }
     }
 
     private void closeConnection(PooledConnection conn) {
-        synchronized (lock) {
-            closeConnectionLocked(conn);
-            lock.notifyAll();
+        if (retireInUse(conn)) {
+            closeQuietly(conn.socket);
         }
-        closeQuietly(conn.socket);
     }
 
-    private void closeConnectionLocked(PooledConnection conn) {
-        if (conn.closed) {
-            return;
+    /**
+     * 摘除并计数一条在用连接；allConnections.remove(key, conn) 为唯一计数与释放配额的闸门。
+     */
+    private boolean retireInUse(PooledConnection conn) {
+        RoutePool route = pools.get(conn.key);
+        if (route == null) {
+            if (!allConnections.remove(conn.socket, conn)) {
+                conn.closed = true;
+                conn.inUse = false;
+                return false;
+            }
+            conn.closed = true;
+            conn.inUse = false;
+            closedCount.incrementAndGet();
+            globalPermits.decrementAndGet();
+            wakeRoutes();
+            return true;
+        }
+        boolean retired;
+        route.lock.lock();
+        try {
+            retired = retireInUseLocked(conn, route);
+        } finally {
+            route.lock.unlock();
+        }
+        if (retired) {
+            wakeRoutes();
+        }
+        return retired;
+    }
+
+    private boolean retireInUseLocked(PooledConnection conn, RoutePool route) {
+        if (!allConnections.remove(conn.socket, conn)) {
+            conn.closed = true;
+            conn.inUse = false;
+            return false;
         }
         conn.closed = true;
-        if (conn.inUse) {
-            conn.inUse = false;
-            RoutePool route = pools.get(conn.key);
-            if (route != null && route.inUse > 0) {
-                route.inUse--;
-            }
+        conn.inUse = false;
+        if (route.inUse > 0) {
+            route.inUse--;
         }
-        RoutePool route = pools.get(conn.key);
-        if (route != null) {
-            route.idle.remove(conn);
+        closedCount.incrementAndGet();
+        globalPermits.decrementAndGet();
+        return true;
+    }
+
+    /**
+     * 摘除并计数一条已从 route.idle 弹出且已扣减 idleCount 的空闲连接。
+     */
+    private boolean retirePoppedIdle(PooledConnection conn, boolean evicted) {
+        if (!allConnections.remove(conn.socket, conn)) {
+            return false;
         }
-        if (allConnections.remove(conn.socket) != null) {
-            closedCount++;
+        conn.closed = true;
+        conn.inUse = false;
+        closedCount.incrementAndGet();
+        if (evicted) {
+            evictedCount.incrementAndGet();
         }
+        globalPermits.decrementAndGet();
+        return true;
     }
 
     private boolean idleExpired(PooledConnection conn) {
@@ -445,35 +614,41 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
         return timeout > 0 && System.nanoTime() - conn.lastUsedNanos >= timeout * 1000000L;
     }
 
+    private PooledConnection pollIdleLocked(RoutePool route, List<PooledConnection> evicted) {
+        evictExpiredIdleLocked(route, evicted);
+        while (!route.idle.isEmpty()) {
+            PooledConnection conn = route.idle.pollLast();
+            route.idleCount--;
+            if (conn.closed) {
+                // 理论上已由路由锁内摘除；防御性回收其配额与计数
+                if (retirePoppedIdle(conn, false)) {
+                    evicted.add(conn);
+                }
+                continue;
+            }
+            conn.inUse = true;
+            conn.lastUsedNanos = System.nanoTime();
+            reusedCount.incrementAndGet();
+            return conn;
+        }
+        return null;
+    }
+
     private void evictExpiredIdleLocked(RoutePool route, List<PooledConnection> evicted) {
         if (poolConfig.getIdleTimeoutMillis() <= 0 || route.idle.isEmpty()) {
             return;
         }
-        java.util.Iterator<PooledConnection> it = route.idle.iterator();
+        Iterator<PooledConnection> it = route.idle.iterator();
         while (it.hasNext()) {
             PooledConnection conn = it.next();
             if (idleExpired(conn)) {
                 it.remove();
-                markEvictedLocked(conn, route, evicted);
+                route.idleCount--;
+                if (retirePoppedIdle(conn, true)) {
+                    evicted.add(conn);
+                }
             }
         }
-    }
-
-    private void markEvictedLocked(PooledConnection conn, RoutePool route,
-                                   List<PooledConnection> evicted) {
-        if (conn.closed) {
-            return;
-        }
-        conn.closed = true;
-        conn.inUse = false;
-        if (route.inUse > 0) {
-            route.inUse--;
-        }
-        if (allConnections.remove(conn.socket) != null) {
-            closedCount++;
-            evictedCount++;
-        }
-        evicted.add(conn);
     }
 
     // ==================== 连接建立 ====================
@@ -861,9 +1036,7 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
             @Override
             public void run() {
                 ctx.timedOut.set(true);
-                synchronized (lock) {
-                    lock.notifyAll();
-                }
+                ctx.wakeWaiter();
                 ctx.abort();
             }
         }, callTimeout, TimeUnit.MILLISECONDS);
@@ -925,9 +1098,59 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
         }
     }
 
-    private static final class RoutePool {
-        final Deque<PooledConnection> idle = new ArrayDeque<PooledConnection>();
+    /**
+     * per-route 等待者；handedOff/cancelled 由所属 RoutePool.lock 保护。
+     */
+    private static final class Waiter {
+        PooledConnection handedOff;
+        boolean cancelled;
+    }
+
+    /**
+     * 单路由池：空闲栈、借用/预占计数与等待交接均仅受本路由锁保护，
+     * 不同路由完全无锁竞争，复用与归还路径也不触碰全局锁。
+     */
+    private final class RoutePool {
+        final ReentrantLock lock = new ReentrantLock();
+        final Condition changed = lock.newCondition();
+        final ArrayDeque<PooledConnection> idle = new ArrayDeque<PooledConnection>();
+        final ArrayDeque<Waiter> waiters = new ArrayDeque<Waiter>();
+        /** 借用中 + 新建预占（等价原 route.inUse） */
         int inUse;
+        /** 空闲连接占用的路由配额 */
+        int idleCount;
+
+        void wakeWaitersLocked() {
+            if (!waiters.isEmpty()) {
+                changed.signalAll();
+            }
+        }
+
+        void cancelAllWaitersLocked() {
+            for (Waiter waiter : waiters) {
+                waiter.cancelled = true;
+            }
+            waiters.clear();
+            routesWithWaiters.remove(this);
+            changed.signalAll();
+        }
+
+        void cancelWaiter(Waiter waiter) {
+            lock.lock();
+            try {
+                if (waiter.cancelled) {
+                    return;
+                }
+                waiter.cancelled = true;
+                waiters.remove(waiter);
+                if (waiters.isEmpty()) {
+                    routesWithWaiters.remove(this);
+                }
+                changed.signalAll();
+            } finally {
+                lock.unlock();
+            }
+        }
     }
 
     /**
@@ -941,12 +1164,28 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
         final Object abortLock = new Object();
         volatile ScheduledFuture<?> callFuture;
         volatile ScheduledFuture<?> writeFuture;
+        volatile RoutePool waiterRoute;
+        volatile Waiter waiter;
         private PooledConnection connection;
         private Socket activeSocket;
         private CancelToken.Registration registration;
 
         RequestContext(CancelToken token) {
             this.token = token;
+        }
+
+        void setWaiter(RoutePool route, Waiter waiter) {
+            this.waiterRoute = route;
+            this.waiter = waiter;
+        }
+
+        /** 取消/超时时唤醒正在等待连接获取的线程 */
+        void wakeWaiter() {
+            Waiter w = waiter;
+            RoutePool route = waiterRoute;
+            if (w != null && route != null) {
+                route.cancelWaiter(w);
+            }
         }
 
         void registerCancel() {
@@ -957,9 +1196,7 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
                 @Override
                 public void run() {
                     cancelled.set(true);
-                    synchronized (lock) {
-                        lock.notifyAll();
-                    }
+                    wakeWaiter();
                     abort();
                 }
             });

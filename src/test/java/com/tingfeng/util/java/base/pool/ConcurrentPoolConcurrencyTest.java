@@ -3,9 +3,6 @@ package com.tingfeng.util.java.base.pool;
 import com.tingfeng.util.java.base.common.utils.TestUtils;
 import com.tingfeng.util.java.base.lang.base.DeadlockResult;
 import com.tingfeng.util.java.base.lang.base.TimedResult;
-import com.tingfeng.util.java.base.lang.exception.PoolAcquireTimeoutException;
-import com.tingfeng.util.java.base.lang.exception.PoolRejectedException;
-import com.tingfeng.util.java.base.lang.exception.PoolShutdownException;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -21,12 +18,12 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 /**
- * ResourcePool 并发行为测试。
+ * ConcurrentPool 并发行为测试。
  * <p>
  * 覆盖 8 线程多轮独占借还、两种成员创建策略、死锁检测、重复压力、
  * 慢创建/钩子阻塞时的非阻塞借还，以及与 shutdown 交错时的无泄漏验证。
  */
-public class ResourcePoolConcurrencyTest {
+public class ConcurrentPoolConcurrencyTest {
 
     // ==================== 8 线程多轮独占借还（两种策略） ====================
 
@@ -51,7 +48,7 @@ public class ResourcePoolConcurrencyTest {
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        try (Pool<LeaseMember> pool = new ResourcePool<>(config, factory)) {
+        try (Pool<LeaseMember> pool = new ConcurrentPool<>(config, factory)) {
             AtomicInteger borrowed = new AtomicInteger();
             AtomicInteger maxConcurrency = new AtomicInteger();
 
@@ -98,7 +95,7 @@ public class ResourcePoolConcurrencyTest {
     public void testNoDeadlockMixedAcquireReleaseTimeout() throws Exception {
         TrackingFactory factory = new TrackingFactory();
         PoolConfig config = config(2, 4, MemberCreationPolicy.MAX_MEMBER_FIRST, 60, 20, true, 20);
-        try (Pool<LeaseMember> pool = new ResourcePool<>(config, factory)) {
+        try (Pool<LeaseMember> pool = new ConcurrentPool<>(config, factory)) {
             DeadlockResult result = TestUtils.testForDeadlock(6, 20, (t, c) -> {
                 try {
                     if (c % 2 == 0) {
@@ -143,7 +140,7 @@ public class ResourcePoolConcurrencyTest {
     public void testRepeatedConcurrentStress() throws Exception {
         TrackingFactory factory = new TrackingFactory();
         PoolConfig config = config(2, 4, MemberCreationPolicy.QUEUE_FIRST, 0, 1000, false, 0);
-        try (Pool<LeaseMember> pool = new ResourcePool<>(config, factory)) {
+        try (Pool<LeaseMember> pool = new ConcurrentPool<>(config, factory)) {
             TestUtils.runRepeated(3, 6, 10, (t, c) -> {
                 LeaseMember m = pool.acquire();
                 boolean owned = false;
@@ -202,7 +199,7 @@ public class ResourcePoolConcurrencyTest {
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ResourcePool<LeaseMember> pool = new ResourcePool<>(config, slowFactory);
+        ConcurrentPool<LeaseMember> pool = new ConcurrentPool<>(config, slowFactory);
         LeaseMember first = pool.acquire();
         AtomicReference<LeaseMember> secondHolder = new AtomicReference<>();
         AtomicReference<Throwable> secondError = new AtomicReference<>();
@@ -249,7 +246,7 @@ public class ResourcePoolConcurrencyTest {
     public void testBeforeAcquireBlockingDoesNotBlockOtherRelease() throws Exception {
         HookFactory factory = new HookFactory();
         PoolConfig config = config(1, 2, MemberCreationPolicy.MAX_MEMBER_FIRST, 0, 1000, false, 0);
-        ResourcePool<LeaseMember> pool = new ResourcePool<>(config, factory);
+        ConcurrentPool<LeaseMember> pool = new ConcurrentPool<>(config, factory);
         LeaseMember first = pool.acquire();
         AtomicReference<LeaseMember> otherHolder = new AtomicReference<>();
         AtomicReference<Throwable> otherError = new AtomicReference<>();
@@ -297,7 +294,7 @@ public class ResourcePoolConcurrencyTest {
     public void testBeforeReleaseBlockingDoesNotBlockOtherBorrow() throws Exception {
         HookFactory factory = new HookFactory();
         PoolConfig config = config(2, 3, MemberCreationPolicy.MAX_MEMBER_FIRST, 0, 1000, false, 0);
-        ResourcePool<LeaseMember> pool = new ResourcePool<>(config, factory);
+        ConcurrentPool<LeaseMember> pool = new ConcurrentPool<>(config, factory);
         LeaseMember first = pool.acquire();
         LeaseMember idleMember = pool.acquire();
         pool.release(idleMember);
@@ -352,7 +349,7 @@ public class ResourcePoolConcurrencyTest {
     private static void runShutdownInterleaved(boolean shutdownNow) throws Exception {
         TrackingFactory factory = new TrackingFactory();
         PoolConfig config = config(2, 4, MemberCreationPolicy.MAX_MEMBER_FIRST, 0, 1000, false, 50);
-        try (Pool<LeaseMember> pool = new ResourcePool<>(config, factory)) {
+        try (Pool<LeaseMember> pool = new ConcurrentPool<>(config, factory)) {
             AtomicInteger shutdownCalls = new AtomicInteger();
             TestUtils.runConcurrentTest(8, 25, (t, c) -> {
                 if (t == 3 && c == 8 && shutdownCalls.compareAndSet(0, 1)) {
@@ -409,7 +406,7 @@ public class ResourcePoolConcurrencyTest {
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ResourcePool<LeaseMember> pool = new ResourcePool<>(config, factory);
+        ConcurrentPool<LeaseMember> pool = new ConcurrentPool<>(config, factory);
         LeaseMember held = pool.acquire();
         AtomicReference<Throwable> interruptedError = new AtomicReference<>();
         AtomicBoolean timedOutAsExpected = new AtomicBoolean(false);

@@ -1,6 +1,7 @@
 package com.tingfeng.util.java.base.datetime;
 
-import com.tingfeng.util.java.base.pool.FixedPoolHelper;
+import com.tingfeng.util.java.base.pool.Pool;
+import com.tingfeng.util.java.base.pool.Pools;
 import com.tingfeng.util.java.base.text.RegExpUtils;
 import com.tingfeng.util.java.base.lang.StringUtils;
 import java.text.ParseException;
@@ -21,7 +22,7 @@ import java.util.stream.Collectors;
  */
 public class DateUtils implements DateFormat{
 
-	private static final Map<String,FixedPoolHelper<SimpleDateFormat>> DATE_FORMAT_MAP = new ConcurrentHashMap<>(25);
+	private static final Map<String,Pool<SimpleDateFormat>> DATE_FORMAT_MAP = new ConcurrentHashMap<>(25);
 	/**
 	 * 最大的MapSize，通过此可以控制缓存的SimpleDateFormat的数量,非线程安全，从性能角度考虑
 	 * 在调用此DateUtils 方法前设定此值可以生效
@@ -61,10 +62,10 @@ public class DateUtils implements DateFormat{
 	 * @param formatString 日期格式
 	 * @return
 	 */
-	private static FixedPoolHelper<SimpleDateFormat> getSimpleDateFormatPool(String formatString) {
-		FixedPoolHelper<SimpleDateFormat> simpleDateFormatHelper = DATE_FORMAT_MAP.get(formatString);
+	private static Pool<SimpleDateFormat> getSimpleDateFormatPool(String formatString) {
+		Pool<SimpleDateFormat> simpleDateFormatHelper = DATE_FORMAT_MAP.get(formatString);
 	    if( simpleDateFormatHelper == null) {
-			simpleDateFormatHelper = new FixedPoolHelper(DATE_EACH_FORMAT_POOL_INIT_SIZE,() -> new SimpleDateFormat(formatString));
+			simpleDateFormatHelper = Pools.newFixedPool(DATE_EACH_FORMAT_POOL_INIT_SIZE,() -> new SimpleDateFormat(formatString));
 			/**
 			 * 从性能角度考虑，不加锁。最多创建一些多余的对象，资源开销不大
 			 */
@@ -96,7 +97,7 @@ public class DateUtils implements DateFormat{
 	 * @return String 指定格式的日期字符串
 	 */
 	public static String format(Date date,String format){
-		FixedPoolHelper<SimpleDateFormat> formatPool = getSimpleDateFormatPool(format);
+		Pool<SimpleDateFormat> formatPool = getSimpleDateFormatPool(format);
 		return formatPool.run(simpleDateFormat -> simpleDateFormat.format(date));
 	}
 
@@ -107,7 +108,7 @@ public class DateUtils implements DateFormat{
 	 * @return 解析后的Date对象
 	 */
 	public static Date parse(String date,String format){
-		FixedPoolHelper<SimpleDateFormat> formatPool = getSimpleDateFormatPool(format);
+		Pool<SimpleDateFormat> formatPool = getSimpleDateFormatPool(format);
 		return formatPool.run(simpleDateFormat -> {
 			try {
 				return simpleDateFormat.parse(date);

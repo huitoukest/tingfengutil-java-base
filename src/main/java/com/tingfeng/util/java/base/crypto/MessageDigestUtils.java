@@ -1,7 +1,7 @@
 package com.tingfeng.util.java.base.crypto;
 
 import com.tingfeng.util.java.base.crypto.digest.DigestPoolHolder;
-import com.tingfeng.util.java.base.pool.FixedPoolHelper;
+import com.tingfeng.util.java.base.pool.Pool;
 
 import javax.crypto.KeyGenerator;
 import javax.crypto.Mac;
@@ -55,7 +55,7 @@ public class MessageDigestUtils {
      * @param algorithm 算法名称，如"SHA-256"、"MD5"等
      * @return MessageDigest实例池
      */
-    private static FixedPoolHelper<MessageDigest> getMessageDigestPool(String algorithm) {
+    private static Pool<MessageDigest> getMessageDigestPool(String algorithm) {
         return DigestPoolHolder.getMessageDigestPool(algorithm);
     }
 
@@ -64,7 +64,7 @@ public class MessageDigestUtils {
      * @param algorithm 算法名称，如"HmacSHA256"等
      * @return Mac实例池
      */
-    private static FixedPoolHelper<Mac> getMacPool(String algorithm) {
+    private static Pool<Mac> getMacPool(String algorithm) {
         return DigestPoolHolder.getMacPool(algorithm);
     }
 
@@ -73,7 +73,7 @@ public class MessageDigestUtils {
      * @param algorithm 算法名称，如"HmacSHA256"等
      * @return KeyGenerator实例池
      */
-    private static FixedPoolHelper<KeyGenerator> getKeyGeneratorPool(String algorithm) {
+    private static Pool<KeyGenerator> getKeyGeneratorPool(String algorithm) {
         return DigestPoolHolder.getKeyGeneratorPool(algorithm);
     }
 
@@ -94,7 +94,7 @@ public class MessageDigestUtils {
         if (null == bytes) {
             throw new IllegalArgumentException("bytes must not be null");
         }
-        FixedPoolHelper<MessageDigest> pool = getMessageDigestPool(algorithmName);
+        Pool<MessageDigest> pool = getMessageDigestPool(algorithmName);
         return pool.run(digest -> {
             digest.reset();
             if (salt != null) {
@@ -271,7 +271,7 @@ public class MessageDigestUtils {
      * @return 摘要结果字节数组
      */
     private static byte[] digest(String algorithmName, byte[] plainText) {
-        FixedPoolHelper<MessageDigest> pool = getMessageDigestPool(algorithmName);
+        Pool<MessageDigest> pool = getMessageDigestPool(algorithmName);
         return pool.run(digest -> {
             digest.reset();
             return digest.digest(plainText);
@@ -376,7 +376,7 @@ public class MessageDigestUtils {
      * @return 认证码结果字节数组
      */
     private static byte[] macSha(String algorithm, byte[] plainText, byte[] secretBytes) {
-        FixedPoolHelper<Mac> pool = getMacPool(algorithm);
+        Pool<Mac> pool = getMacPool(algorithm);
         return pool.run(mac -> {
             try {
                 SecretKey key = new SecretKeySpec(secretBytes, algorithm);
@@ -394,7 +394,7 @@ public class MessageDigestUtils {
      * @return 密钥字节数组
      */
     private static byte[] generatorMacSecretKey(String algorithm) {
-        FixedPoolHelper<KeyGenerator> pool = getKeyGeneratorPool(algorithm);
+        Pool<KeyGenerator> pool = getKeyGeneratorPool(algorithm);
         return pool.run(keyGenerator -> keyGenerator.generateKey().getEncoded());
     }
 
@@ -417,7 +417,7 @@ public class MessageDigestUtils {
         if (null == contentFiller) {
             throw new IllegalArgumentException("contentFiller must not be null");
         }
-        FixedPoolHelper<MessageDigest> pool = getMessageDigestPool(algorithmName);
+        Pool<MessageDigest> pool = getMessageDigestPool(algorithmName);
         return pool.run(digest -> {
             digest.reset();
             contentFiller.accept(digest);
@@ -444,7 +444,7 @@ public class MessageDigestUtils {
         if (null == inputStream) {
             throw new IllegalArgumentException("inputStream must not be null");
         }
-        FixedPoolHelper<MessageDigest> pool = getMessageDigestPool(algorithmName);
+        Pool<MessageDigest> pool = getMessageDigestPool(algorithmName);
         return pool.run(digest -> {
             digest.reset();
             byte[] buffer = new byte[DEFAULT_BUFFER_SIZE];

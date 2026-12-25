@@ -4,7 +4,8 @@ import com.tingfeng.util.java.base.lang.exception.InfoException;
 import com.tingfeng.util.java.base.lang.Base64Utils;
 import com.tingfeng.util.java.base.crypto.MessageDigestUtils;
 import com.tingfeng.util.java.base.lang.StringUtils;
-import com.tingfeng.util.java.base.pool.FixedPoolHelper;
+import com.tingfeng.util.java.base.pool.Pool;
+import com.tingfeng.util.java.base.pool.Pools;
 
 import java.nio.charset.Charset;
 import java.util.ArrayList;
@@ -25,14 +26,14 @@ public class TokenHelper {
      * StringBuilder默认的初始长度，如果不设置会导致StringBuilder在内存中一直保持最大长度
      */
     private static final int DEFAULT_MAX_SB_LENGTH = 128;
-    private static final FixedPoolHelper<StringBuilder> tokenStringBuilderPool = new FixedPoolHelper<>(DEFAULT_MAX_SB_SIZE,()->new StringBuilder(),(sb)->{
+    private static final Pool<StringBuilder> tokenStringBuilderPool = Pools.newFixedPool(DEFAULT_MAX_SB_SIZE,()->new StringBuilder(),(sb)->{
         int len = sb.length();
         if(len > DEFAULT_MAX_SB_LENGTH){
             sb.delete(DEFAULT_MAX_SB_LENGTH,len);
         }
         sb.setLength(0);
     });
-    private static final FixedPoolHelper<StringBuilder> escapeStringBuilderPool = new FixedPoolHelper<>(DEFAULT_MAX_SB_SIZE,()->new StringBuilder(),(sb)->{
+    private static final Pool<StringBuilder> escapeStringBuilderPool = Pools.newFixedPool(DEFAULT_MAX_SB_SIZE,()->new StringBuilder(),(sb)->{
         int len = sb.length();
         if(len > DEFAULT_MAX_SB_LENGTH){
             sb.delete(DEFAULT_MAX_SB_LENGTH,len);

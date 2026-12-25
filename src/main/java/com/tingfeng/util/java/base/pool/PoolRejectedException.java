@@ -1,7 +1,7 @@
-package com.tingfeng.util.java.base.lang.exception;
+package com.tingfeng.util.java.base.pool;
 
 /**
- * 池容量和等待队列均已满时的拒绝异常
+ * 达到最大成员数且等待队列已满时的拒绝异常。
  *
  * @author huitoukest
  */

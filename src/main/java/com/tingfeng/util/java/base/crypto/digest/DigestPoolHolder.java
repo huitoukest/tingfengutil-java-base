@@ -1,6 +1,7 @@
 package com.tingfeng.util.java.base.crypto.digest;
 
-import com.tingfeng.util.java.base.pool.FixedPoolHelper;
+import com.tingfeng.util.java.base.pool.Pool;
+import com.tingfeng.util.java.base.pool.Pools;
 
 import javax.crypto.KeyGenerator;
 import javax.crypto.Mac;
@@ -22,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>
  * 使用示例：
  * <pre>{@code
- * FixedPoolHelper<MessageDigest> pool = DigestPoolHolder.getMessageDigestPool("MD5");
+ * Pool&lt;MessageDigest&gt; pool = DigestPoolHolder.getMessageDigestPool("MD5");
  * byte[] result = pool.run(digest -> digest.digest(data));
  * }</pre>
  * </p>
@@ -37,11 +38,11 @@ public final class DigestPoolHolder {
     private static final int DEFAULT_MAX_KEY_GENERATOR_SIZE = 8;
 
     /** MessageDigest 实例池缓存 */
-    private static final Map<String, FixedPoolHelper<MessageDigest>> MESSAGE_DIGEST_POOL = new ConcurrentHashMap<>();
+    private static final Map<String, Pool<MessageDigest>> MESSAGE_DIGEST_POOL = new ConcurrentHashMap<>();
     /** Mac 实例池缓存 */
-    private static final Map<String, FixedPoolHelper<Mac>> MAC_POOL = new ConcurrentHashMap<>();
+    private static final Map<String, Pool<Mac>> MAC_POOL = new ConcurrentHashMap<>();
     /** KeyGenerator 实例池缓存 */
-    private static final Map<String, FixedPoolHelper<KeyGenerator>> KEY_GENERATOR_POOL = new ConcurrentHashMap<>();
+    private static final Map<String, Pool<KeyGenerator>> KEY_GENERATOR_POOL = new ConcurrentHashMap<>();
 
     private DigestPoolHolder() {
         // 私有构造器，禁止实例化
@@ -58,9 +59,9 @@ public final class DigestPoolHolder {
      * @return MessageDigest 实例池
      * @throws RuntimeException 如果算法不可用，包装 {@link java.security.NoSuchAlgorithmException}
      */
-    public static FixedPoolHelper<MessageDigest> getMessageDigestPool(String algorithm) {
+    public static Pool<MessageDigest> getMessageDigestPool(String algorithm) {
         return MESSAGE_DIGEST_POOL.computeIfAbsent(algorithm, key ->
-                new FixedPoolHelper<>(DEFAULT_MAX_MESSAGE_DIGEST_SIZE,
+                Pools.newFixedPool(DEFAULT_MAX_MESSAGE_DIGEST_SIZE,
                         () -> MessageDigest.getInstance(key)));
     }
 
@@ -75,9 +76,9 @@ public final class DigestPoolHolder {
      * @return Mac 实例池
      * @throws RuntimeException 如果算法不可用，包装 {@link java.security.NoSuchAlgorithmException}
      */
-    public static FixedPoolHelper<Mac> getMacPool(String algorithm) {
+    public static Pool<Mac> getMacPool(String algorithm) {
         return MAC_POOL.computeIfAbsent(algorithm, key ->
-                new FixedPoolHelper<>(DEFAULT_MAX_MAC_SIZE,
+                Pools.newFixedPool(DEFAULT_MAX_MAC_SIZE,
                         () -> Mac.getInstance(key)));
     }
 
@@ -92,9 +93,9 @@ public final class DigestPoolHolder {
      * @return KeyGenerator 实例池
      * @throws RuntimeException 如果算法不可用，包装 {@link java.security.NoSuchAlgorithmException}
      */
-    public static FixedPoolHelper<KeyGenerator> getKeyGeneratorPool(String algorithm) {
+    public static Pool<KeyGenerator> getKeyGeneratorPool(String algorithm) {
         return KEY_GENERATOR_POOL.computeIfAbsent(algorithm, key ->
-                new FixedPoolHelper<>(DEFAULT_MAX_KEY_GENERATOR_SIZE,
+                Pools.newFixedPool(DEFAULT_MAX_KEY_GENERATOR_SIZE,
                         () -> KeyGenerator.getInstance(key)));
     }
 }

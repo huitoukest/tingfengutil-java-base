@@ -3,10 +3,6 @@ package com.tingfeng.util.java.base.pool;
 import com.tingfeng.util.java.base.common.utils.TestUtils;
 import com.tingfeng.util.java.base.lang.base.DeadlockResult;
 import com.tingfeng.util.java.base.lang.base.TimedResult;
-import com.tingfeng.util.java.base.lang.exception.PoolAcquireTimeoutException;
-import com.tingfeng.util.java.base.lang.exception.PoolException;
-import com.tingfeng.util.java.base.lang.exception.PoolRejectedException;
-import com.tingfeng.util.java.base.lang.exception.PoolShutdownException;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -26,38 +22,38 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 /**
- * ConcurrentBagResourcePool（ThreadLocal 空闲缓存 + 共享列表 CAS + SynchronousQueue 交接）契约测试。
+ * ConcurrentPool（ThreadLocal 空闲缓存 + 共享列表 CAS + SynchronousQueue 交接）契约测试。
  * <p>
  * 覆盖构造校验、预设池与预启动、工厂钩子与异常隔离、交接/FIFO/超时/中断/拒绝、
  * 优雅关闭与立即关闭、非法归还、并发独占性与统计守恒。
  */
-public class ConcurrentBagResourcePoolTest {
+public class ConcurrentPoolFastPathTest {
 
     // ==================== 构造校验 ====================
 
     @Test
-    public void testConstructorRejectsUnsupportedConfigs() {
+    public void testConstructorAcceptsFullConfigs() {
         TrackingFactory factory = new TrackingFactory();
-        assertIllegalArgument(() -> new ConcurrentBagResourcePool<TrackedMember>(
-                fixedConfig(1, 2, 0, 0), factory), "corePoolSize != maximumPoolSize 应拒绝");
-        assertIllegalArgument(() -> new ConcurrentBagResourcePool<TrackedMember>(
-                PoolConfig.builder().corePoolSize(1).maximumPoolSize(1)
-                        .maxLifetime(50, TimeUnit.MILLISECONDS).build(), factory),
-                "maxLifetimeMillis > 0 应拒绝");
-        assertIllegalArgument(() -> new ConcurrentBagResourcePool<TrackedMember>(
-                PoolConfig.builder().corePoolSize(1).maximumPoolSize(1)
-                        .allowCoreMemberTimeout(true).build(), factory),
-                "allowCoreMemberTimeout=true 应拒绝");
-
-        try (ConcurrentBagResourcePool<TrackedMember> pool = new ConcurrentBagResourcePool<>(
-                fixedConfig(2, 2, 0, 0), factory)) {
+        try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
+                fixedConfig(1, 2, 0, 0), factory)) {
             PoolStats s = pool.stats();
-            Assert.assertEquals(2, s.getCorePoolSize());
+            Assert.assertEquals(1, s.getCorePoolSize());
             Assert.assertEquals(2, s.getMaximumPoolSize());
             Assert.assertEquals(0, s.getPoolSize());
-            Assert.assertEquals(0, s.getCreatedCount());
             Assert.assertFalse(pool.isShutdown());
             Assert.assertFalse(pool.isTerminated());
+        }
+        try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
+                PoolConfig.builder().corePoolSize(1).maximumPoolSize(1)
+                        .keepAlive(0, TimeUnit.MILLISECONDS)
+                        .maxLifetime(50, TimeUnit.MILLISECONDS).build(), factory)) {
+            Assert.assertEquals(0, pool.stats().getPoolSize());
+        }
+        try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
+                PoolConfig.builder().corePoolSize(1).maximumPoolSize(1)
+                        .keepAlive(50, TimeUnit.MILLISECONDS)
+                        .allowCoreMemberTimeout(true).build(), factory)) {
+            Assert.assertFalse(pool.isShutdown());
         }
         Assert.assertEquals(0, factory.createdIds.size());
     }
@@ -65,11 +61,11 @@ public class ConcurrentBagResourcePoolTest {
     // ==================== 预设池与预启动 ====================
 
     @Test
-    public void testSimplePresetLazyCreateReuseCapAndStats() throws Exception {
+    public void testLazyFixedPresetLazyCreateReuseCapAndStats() throws Exception {
         TrackingFactory factory = new TrackingFactory();
         Set<Long> before = maintenanceThreadIds();
-        try (Pool<TrackedMember> pool = Pools.newSimplePool(2, factory)) {
-            Assert.assertEquals("simple 池应懒创建", 0, factory.createdIds.size());
+        try (Pool<TrackedMember> pool = Pools.newLazyFixedPool(2, factory)) {
+            Assert.assertEquals("延迟固定池应懒创建", 0, factory.createdIds.size());
             PoolStats initial = pool.stats();
             Assert.assertEquals(2, initial.getCorePoolSize());
             Assert.assertEquals(2, initial.getMaximumPoolSize());
@@ -85,7 +81,7 @@ public class ConcurrentBagResourcePoolTest {
             TrackedMember m2 = pool.acquire();
             Assert.assertNotSame(m1, m2);
             Assert.assertEquals(2, pool.stats().getCreatedCount());
-            Assert.assertNull("simple 池上限 2 时 tryAcquire 超时应返回 null",
+            Assert.assertNull("延迟固定池上限 2 时 tryAcquire 超时应返回 null",
                     pool.tryAcquire(40, TimeUnit.MILLISECONDS));
             pool.release(m1);
             pool.release(m2);
@@ -99,7 +95,7 @@ public class ConcurrentBagResourcePoolTest {
             Assert.assertEquals(2, settled.getLargestPoolSize());
             Assert.assertEquals(settled.getPoolSize(), settled.getActiveCount() + settled.getIdleCount());
             assertStatsNonNegative(settled);
-            Assert.assertNull("simple 预设不应启动维护线程", findNewMaintenanceThread(before));
+            Assert.assertNull("延迟固定池预设不应启动维护线程", findNewMaintenanceThread(before));
         }
         Assert.assertEquals(2, factory.destroyedIds.size());
         Assert.assertEquals(factory.createdIds, factory.destroyedIds);
@@ -149,7 +145,7 @@ public class ConcurrentBagResourcePoolTest {
     @Test
     public void testPrestartCoreMemberAndAllCoreMembers() {
         TrackingFactory factory = new TrackingFactory();
-        try (ConcurrentBagResourcePool<TrackedMember> pool = new ConcurrentBagResourcePool<>(
+        try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
                 fixedConfig(3, 3, 0, 0), factory)) {
             Assert.assertTrue("prestartCoreMember 应创建一个成员", pool.prestartCoreMember());
             Assert.assertEquals(1, pool.stats().getCreatedCount());
@@ -194,7 +190,7 @@ public class ConcurrentBagResourcePoolTest {
                 return super.create();
             }
         };
-        ConcurrentBagResourcePool<TrackedMember> pool = new ConcurrentBagResourcePool<>(
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
                 fixedConfig(1, 1, 2, 0), factory);
         AtomicBoolean prestartResult = new AtomicBoolean(false);
         AtomicReference<Throwable> prestartError = new AtomicReference<>();
@@ -279,7 +275,7 @@ public class ConcurrentBagResourcePoolTest {
     @Test
     public void testHookOrderForCreateReuseAndRelease() {
         RecordingFactory factory = new RecordingFactory();
-        try (ConcurrentBagResourcePool<Integer> pool = new ConcurrentBagResourcePool<>(
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
                 fixedConfig(1, 1, 0, 0), factory)) {
             Integer first = pool.acquire();
             Assert.assertEquals(Integer.valueOf(1), first);
@@ -318,7 +314,7 @@ public class ConcurrentBagResourcePoolTest {
                 return checks.incrementAndGet() != 2;
             }
         };
-        try (ConcurrentBagResourcePool<Integer> pool = new ConcurrentBagResourcePool<>(
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
                 fixedConfig(1, 1, 0, 0), factory)) {
             Integer first = pool.acquire();
             pool.release(first);
@@ -351,7 +347,7 @@ public class ConcurrentBagResourcePoolTest {
                 return true;
             }
         };
-        try (ConcurrentBagResourcePool<Integer> pool = new ConcurrentBagResourcePool<>(
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
                 fixedConfig(1, 1, 0, 0), factory)) {
             Integer first = pool.acquire();
             pool.release(first);
@@ -376,7 +372,7 @@ public class ConcurrentBagResourcePoolTest {
                 return !reject.get();
             }
         };
-        try (ConcurrentBagResourcePool<Integer> pool = new ConcurrentBagResourcePool<>(
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
                 fixedConfig(1, 1, 0, 0), factory)) {
             AtomicReference<Throwable> caught = new AtomicReference<>();
             TimedResult<String> outcome = TestUtils.runWithTimeout(() -> {
@@ -419,7 +415,7 @@ public class ConcurrentBagResourcePoolTest {
                 return true;
             }
         };
-        try (ConcurrentBagResourcePool<Integer> pool = new ConcurrentBagResourcePool<>(
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
                 fixedConfig(1, 1, 0, 0), factory)) {
             AtomicReference<Throwable> caught = new AtomicReference<>();
             TimedResult<String> outcome = TestUtils.runWithTimeout(() -> {
@@ -454,7 +450,7 @@ public class ConcurrentBagResourcePoolTest {
                 return member.intValue() != 1;
             }
         };
-        try (ConcurrentBagResourcePool<Integer> pool = new ConcurrentBagResourcePool<>(
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
                 fixedConfig(1, 1, 0, 0), factory)) {
             Integer first = pool.acquire();
             pool.release(first);
@@ -485,7 +481,7 @@ public class ConcurrentBagResourcePoolTest {
                 return true;
             }
         };
-        try (ConcurrentBagResourcePool<Integer> pool = new ConcurrentBagResourcePool<>(
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
                 fixedConfig(1, 1, 0, 0), factory)) {
             Integer first = pool.acquire();
             pool.release(first);
@@ -515,7 +511,7 @@ public class ConcurrentBagResourcePoolTest {
                 throw new IllegalStateException("afterRelease failed");
             }
         };
-        try (ConcurrentBagResourcePool<Integer> pool = new ConcurrentBagResourcePool<>(
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
                 fixedConfig(1, 1, 0, 0), factory)) {
             Integer first = pool.acquire();
             Assert.assertEquals(Integer.valueOf(1), first);
@@ -542,7 +538,7 @@ public class ConcurrentBagResourcePoolTest {
                 return super.create();
             }
         };
-        try (ConcurrentBagResourcePool<Integer> pool = new ConcurrentBagResourcePool<>(
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
                 fixedConfig(1, 1, 0, 0), factory)) {
             AtomicReference<Throwable> caught = new AtomicReference<>();
             TimedResult<String> outcome = TestUtils.runWithTimeout(() -> {
@@ -589,7 +585,7 @@ public class ConcurrentBagResourcePoolTest {
                 return member.intValue() != 1;
             }
         };
-        ConcurrentBagResourcePool<Integer> pool = new ConcurrentBagResourcePool<>(
+        ConcurrentPool<Integer> pool = new ConcurrentPool<>(
                 fixedConfig(2, 2, 0, 0), factory);
         try {
             Integer first = pool.acquire();
@@ -619,7 +615,7 @@ public class ConcurrentBagResourcePoolTest {
     @Test
     public void testWaiterReceivesReleasedInstanceInFifoOrder() {
         TrackingFactory factory = new TrackingFactory();
-        try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentBagResourcePool<>(
+        try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentPool<>(
                 fixedConfig(1, 1, 2, 0), factory))) {
             Pool<TrackedMember> pool = c.pool;
             TrackedMember held = pool.acquire();
@@ -655,7 +651,7 @@ public class ConcurrentBagResourcePoolTest {
     @Test
     public void testTryAcquireTimeoutAndConfiguredAcquireTimeoutClearWaitSlot() {
         TrackingFactory factory = new TrackingFactory();
-        try (ConcurrentBagResourcePool<TrackedMember> pool = new ConcurrentBagResourcePool<>(
+        try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
                 fixedConfig(1, 1, 2, 80), factory)) {
             TrackedMember held = pool.acquire();
             TimedResult<TrackedMember> tried = TestUtils.runWithTimeout(
@@ -689,7 +685,7 @@ public class ConcurrentBagResourcePoolTest {
     @Test
     public void testTimeoutDoesNotDisturbAlreadyQueuedWaiter() {
         TrackingFactory factory = new TrackingFactory();
-        try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentBagResourcePool<>(
+        try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentPool<>(
                 fixedConfig(1, 1, 2, 0), factory))) {
             Pool<TrackedMember> pool = c.pool;
             TrackedMember held = pool.acquire();
@@ -713,7 +709,7 @@ public class ConcurrentBagResourcePoolTest {
     @Test
     public void testInterruptWhileWaitingRestoresFlagAndClearsQueue() {
         TrackingFactory factory = new TrackingFactory();
-        try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentBagResourcePool<>(
+        try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentPool<>(
                 fixedConfig(1, 1, 2, 0), factory))) {
             Pool<TrackedMember> pool = c.pool;
             TrackedMember held = pool.acquire();
@@ -741,7 +737,7 @@ public class ConcurrentBagResourcePoolTest {
     @Test
     public void testBoundedWaitQueueFullRejectsAcquire() {
         TrackingFactory factory = new TrackingFactory();
-        try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentBagResourcePool<>(
+        try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentPool<>(
                 fixedConfig(1, 1, 1, 0), factory))) {
             Pool<TrackedMember> pool = c.pool;
             TrackedMember held = pool.acquire();
@@ -778,7 +774,7 @@ public class ConcurrentBagResourcePoolTest {
     @Test
     public void testGracefulShutdownServesExistingWaiterThenTerminates() throws Exception {
         TrackingFactory factory = new TrackingFactory();
-        try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentBagResourcePool<>(
+        try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentPool<>(
                 fixedConfig(1, 1, 2, 0), factory))) {
             Pool<TrackedMember> pool = c.pool;
             TrackedMember held = pool.acquire();
@@ -818,7 +814,7 @@ public class ConcurrentBagResourcePoolTest {
                 return false;
             }
         };
-        try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentBagResourcePool<>(
+        try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentPool<>(
                 fixedConfig(1, 1, 2, 0), factory))) {
             Pool<TrackedMember> pool = c.pool;
             TrackedMember held = pool.acquire();
@@ -850,7 +846,7 @@ public class ConcurrentBagResourcePoolTest {
     @Test
     public void testShutdownNowFailsWaiterAndDestroysActiveOnRelease() throws Exception {
         TrackingFactory factory = new TrackingFactory();
-        try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentBagResourcePool<>(
+        try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentPool<>(
                 fixedConfig(1, 1, 2, 0), factory))) {
             Pool<TrackedMember> pool = c.pool;
             TrackedMember active = pool.acquire();
@@ -883,7 +879,7 @@ public class ConcurrentBagResourcePoolTest {
     @Test
     public void testShutdownNowDestroysIdleImmediately() throws Exception {
         TrackingFactory factory = new TrackingFactory();
-        try (ConcurrentBagResourcePool<TrackedMember> pool = new ConcurrentBagResourcePool<>(
+        try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
                 fixedConfig(2, 2, 0, 0), factory)) {
             TrackedMember m1 = pool.acquire();
             TrackedMember m2 = pool.acquire();
@@ -906,9 +902,9 @@ public class ConcurrentBagResourcePoolTest {
     public void testIllegalReleaseDoesNotChangeStatsAndRepeatedShutdownIdempotent() throws Exception {
         TrackingFactory factory = new TrackingFactory();
         TrackingFactory otherFactory = new TrackingFactory();
-        ConcurrentBagResourcePool<TrackedMember> pool = new ConcurrentBagResourcePool<>(
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
                 fixedConfig(1, 1, 0, 0), factory);
-        ConcurrentBagResourcePool<TrackedMember> other = new ConcurrentBagResourcePool<>(
+        ConcurrentPool<TrackedMember> other = new ConcurrentPool<>(
                 fixedConfig(1, 1, 0, 0), otherFactory);
         try {
             TrackedMember foreign = other.acquire();
@@ -953,10 +949,10 @@ public class ConcurrentBagResourcePoolTest {
     // ==================== 并发独占与死锁 ====================
 
     @Test
-    public void testConcurrentExclusiveBorrowSimpleAndFixed() {
-        TrackingFactory simpleFactory = new TrackingFactory();
-        assertExclusiveConcurrency(Pools.newSimplePool(4, simpleFactory), 4);
-        Assert.assertEquals(simpleFactory.createdIds, simpleFactory.destroyedIds);
+    public void testConcurrentExclusiveBorrowLazyAndFixed() {
+        TrackingFactory lazyFactory = new TrackingFactory();
+        assertExclusiveConcurrency(Pools.newLazyFixedPool(4, lazyFactory), 4);
+        Assert.assertEquals(lazyFactory.createdIds, lazyFactory.destroyedIds);
 
         TrackingFactory fixedFactory = new TrackingFactory();
         assertExclusiveConcurrency(Pools.newFixedPool(4, fixedFactory), 4);
@@ -966,7 +962,7 @@ public class ConcurrentBagResourcePoolTest {
     @Test
     public void testDeadlockFreeMixedOperations() {
         TrackingFactory factory = new TrackingFactory();
-        try (ConcurrentBagResourcePool<TrackedMember> pool = new ConcurrentBagResourcePool<>(
+        try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
                 fixedConfig(4, 4, 16, 0), factory)) {
             DeadlockResult deadlock = TestUtils.testForDeadlock(6, 50, (t, cycle) -> {
                 switch (cycle % 4) {

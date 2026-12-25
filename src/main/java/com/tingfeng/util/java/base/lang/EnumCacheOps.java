@@ -38,16 +38,8 @@ final class EnumCacheOps {
      */
     static <V, E extends Enum<?>> List<E> getCacheList(Class<E> enumClass, V value, Function<E, V> supplyValue) {
         UnionKey key = new UnionKey(enumClass, supplyValue);
-        Map<Object, List<? extends Enum<?>>> cacheData = ENUM_VALUE_CACHE_MAP.get(key);
-        if (cacheData == null) {
-            synchronized (ENUM_VALUE_CACHE_MAP) {
-                cacheData = ENUM_VALUE_CACHE_MAP.get(key);
-                if (cacheData == null) {
-                    cacheData = buildCache(enumClass, supplyValue);
-                    ENUM_VALUE_CACHE_MAP.put(key, cacheData);
-                }
-            }
-        }
+        Map<Object, List<? extends Enum<?>>> cacheData =
+                ENUM_VALUE_CACHE_MAP.computeIfAbsent(key, k -> buildCache(enumClass, supplyValue));
         return (List<E>) cacheData.get(value);
     }
 

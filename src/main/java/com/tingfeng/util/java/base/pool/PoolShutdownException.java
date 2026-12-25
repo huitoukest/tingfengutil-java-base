@@ -1,7 +1,7 @@
-package com.tingfeng.util.java.base.lang.exception;
+package com.tingfeng.util.java.base.pool;
 
 /**
- * 池已关闭或正在关闭时继续借用成员抛出的异常
+ * 池已关闭或正在关闭时借用失败异常。
  *
  * @author huitoukest
  */

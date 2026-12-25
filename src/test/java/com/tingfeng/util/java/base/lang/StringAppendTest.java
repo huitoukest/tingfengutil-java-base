@@ -1,7 +1,8 @@
 package com.tingfeng.util.java.base.lang;
 
 import com.BaseTest;
-import com.tingfeng.util.java.base.pool.FixedPoolHelper;
+import com.tingfeng.util.java.base.pool.Pool;
+import com.tingfeng.util.java.base.pool.Pools;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -14,10 +15,10 @@ public class StringAppendTest extends BaseTest {
      * StringBuilder默认的初始长度，如果不设置会导致StringBuilder在内存中一直保持最大长度
      */
     private static final int DEFAULT_MAX_SB_LENGTH = 128;
-    private static final FixedPoolHelper<StringBuilder> tokenStringBuilderPool = new FixedPoolHelper<>(DEFAULT_MAX_SB_SIZE,()->new StringBuilder(),(sb)->{
+    private static final Pool<StringBuilder> tokenStringBuilderPool = Pools.newFixedPool(DEFAULT_MAX_SB_SIZE, () -> new StringBuilder(), (sb) -> {
         int len = sb.length();
-        if(len > DEFAULT_MAX_SB_LENGTH){
-            sb.delete(DEFAULT_MAX_SB_LENGTH,len);
+        if (len > DEFAULT_MAX_SB_LENGTH) {
+            sb.delete(DEFAULT_MAX_SB_LENGTH, len);
         }
         sb.setLength(0);
     });

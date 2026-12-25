@@ -2,7 +2,7 @@ package com.tingfeng.util.java.base.crypto;
 
 import com.tingfeng.util.java.base.common.constant.EncryptionAlgorithmType;
 import com.tingfeng.util.java.base.crypto.digest.DigestPoolHolder;
-import com.tingfeng.util.java.base.pool.FixedPoolHelper;
+import com.tingfeng.util.java.base.pool.Pool;
 
 import java.security.MessageDigest;
 import java.util.Map;
@@ -112,7 +112,7 @@ public class EncryptionHelper {
      * @return MessageDigest 实例池
      * @throws IllegalArgumentException 如果 algorithm 为 null
      */
-    public static FixedPoolHelper<MessageDigest> getMessageDigestPool(String algorithm) {
+    public static Pool<MessageDigest> getMessageDigestPool(String algorithm) {
         if (algorithm == null) {
             throw new IllegalArgumentException("Algorithm cannot be null");
         }

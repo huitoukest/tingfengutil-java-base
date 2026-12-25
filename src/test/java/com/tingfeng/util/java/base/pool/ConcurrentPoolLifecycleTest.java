@@ -3,10 +3,6 @@ package com.tingfeng.util.java.base.pool;
 import com.tingfeng.util.java.base.common.utils.TestUtils;
 import com.tingfeng.util.java.base.lang.base.TimedResult;
 import com.tingfeng.util.java.base.lang.exception.BaseException;
-import com.tingfeng.util.java.base.lang.exception.PoolAcquireTimeoutException;
-import com.tingfeng.util.java.base.lang.exception.PoolException;
-import com.tingfeng.util.java.base.lang.exception.PoolRejectedException;
-import com.tingfeng.util.java.base.lang.exception.PoolShutdownException;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -23,12 +19,12 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 /**
- * ResourcePool 生命周期与淘汰契约测试。
+ * ConcurrentPool 生命周期与淘汰契约测试。
  * <p>
  * 覆盖 keepAlive / maxLifetime 淘汰、维护线程懒启动与及时唤醒、
  * 优雅关闭与立即关闭、等待终止、异常计数守恒以及简单/固定预设池行为。
  */
-public class ResourcePoolLifecycleTest {
+public class ConcurrentPoolLifecycleTest {
 
     // ==================== 配置与异常契约 ====================
 
@@ -90,7 +86,7 @@ public class ResourcePoolLifecycleTest {
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        try (Pool<TrackedMember> pool = new ResourcePool<>(config, factory)) {
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config, factory)) {
             TrackedMember first = pool.acquire();
             Assert.assertNotNull(first);
             Assert.assertEquals(1, factory.createCount.get());
@@ -138,8 +134,8 @@ public class ResourcePoolLifecycleTest {
     public void testIllegalReleaseArguments() throws Exception {
         TrackingFactory factory = new TrackingFactory();
         TrackingFactory otherFactory = new TrackingFactory();
-        try (Pool<TrackedMember> pool = new ResourcePool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), factory);
-             Pool<TrackedMember> otherPool = new ResourcePool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), otherFactory)) {
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), factory);
+             Pool<TrackedMember> otherPool = new ConcurrentPool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), otherFactory)) {
             TrackedMember foreign = otherPool.acquire();
             try {
                 assertIllegalRelease(() -> pool.release(null), "release(null)");
@@ -166,7 +162,7 @@ public class ResourcePoolLifecycleTest {
                 .keepAlive(60, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(15, TimeUnit.MILLISECONDS)
                 .build();
-        try (Pool<TrackedMember> pool = new ResourcePool<>(config, factory)) {
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config, factory)) {
             TrackedMember m1 = pool.acquire();
             TrackedMember m2 = pool.acquire();
             TrackedMember m3 = pool.acquire();
@@ -202,7 +198,7 @@ public class ResourcePoolLifecycleTest {
                 .maintenanceInterval(15, TimeUnit.MILLISECONDS)
                 .allowCoreMemberTimeout(true)
                 .build();
-        try (Pool<TrackedMember> pool = new ResourcePool<>(config, factory)) {
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config, factory)) {
             TrackedMember first = pool.acquire();
             pool.release(first);
 
@@ -223,7 +219,7 @@ public class ResourcePoolLifecycleTest {
     @Test
     public void testMaxLifetimeNotDestroyedWhileBorrowedAndDestroyedOnRelease() throws Exception {
         TrackingFactory factory = new TrackingFactory();
-        try (Pool<TrackedMember> pool = new ResourcePool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 80, 15, false), factory)) {
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 80, 15, false), factory)) {
             TrackedMember borrowed = pool.acquire();
             long deadline = System.currentTimeMillis() + 150;
             while (System.currentTimeMillis() < deadline) {
@@ -247,7 +243,7 @@ public class ResourcePoolLifecycleTest {
     @Test
     public void testMaxLifetimeDestroysExpiredIdleIncludingCore() throws Exception {
         TrackingFactory factory = new TrackingFactory();
-        try (Pool<TrackedMember> pool = new ResourcePool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 80, 15, false), factory)) {
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 80, 15, false), factory)) {
             TrackedMember first = pool.acquire();
             pool.release(first);
 
@@ -266,7 +262,7 @@ public class ResourcePoolLifecycleTest {
     public void testMaxLifetimeDoesNotResetOnReuse() throws Exception {
         // 维护周期设长，确保成员更新只来自 acquire 路径的到期判定，而非维护线程淘汰。
         TrackingFactory factory = new TrackingFactory();
-        try (Pool<TrackedMember> pool = new ResourcePool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 150, 60_000, false), factory)) {
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 150, 60_000, false), factory)) {
             TrackedMember first = pool.acquire();
             int firstId = first.getId();
             pool.release(first);
@@ -294,7 +290,7 @@ public class ResourcePoolLifecycleTest {
     public void testAcquireDoesNotHandOutExpiredIdle() throws Exception {
         // 维护周期远大于 maxLifetime，强制由 acquire 判断 idle 成员是否到期。
         TrackingFactory factory = new TrackingFactory();
-        try (Pool<TrackedMember> pool = new ResourcePool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 60, 60_000, false), factory)) {
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 60, 60_000, false), factory)) {
             TrackedMember old = pool.acquire();
             pool.release(old);
 
@@ -319,7 +315,7 @@ public class ResourcePoolLifecycleTest {
         Set<Long> before = maintenanceThreadIds();
 
         PoolConfig config = config(1, 2, MemberCreationPolicy.MAX_MEMBER_FIRST, 60, 0, 60_000, false);
-        ResourcePool<TrackedMember> pool = new ResourcePool<>(config, factory);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory);
         try {
             Assert.assertNull("无成员创建前不应启动维护线程", findNewMaintenanceThread(before));
 
@@ -357,7 +353,7 @@ public class ResourcePoolLifecycleTest {
     @Test
     public void testGracefulShutdownServesWaiters() throws Exception {
         TrackingFactory factory = new TrackingFactory();
-        ResourcePool<TrackedMember> pool = new ResourcePool<>(
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
                 config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), factory);
         TrackedMember m1 = pool.acquire();
         AtomicReference<TrackedMember> waiterMember = new AtomicReference<>();
@@ -412,7 +408,7 @@ public class ResourcePoolLifecycleTest {
     public void testShutdownNowFailsWaitersAndDestroysOnRelease() throws Exception {
         // 不保留 idle 成员，确保等待者确实进入等待队列而非直接拿到 idle 成员。
         TrackingFactory factory = new TrackingFactory();
-        ResourcePool<TrackedMember> pool = new ResourcePool<>(
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
                 config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), factory);
         TrackedMember active = pool.acquire();
 
@@ -463,7 +459,7 @@ public class ResourcePoolLifecycleTest {
     @Test
     public void testShutdownNowDestroysIdleImmediately() throws Exception {
         TrackingFactory factory = new TrackingFactory();
-        ResourcePool<TrackedMember> pool = new ResourcePool<>(
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
                 config(2, 2, MemberCreationPolicy.MAX_MEMBER_FIRST, 0, 0, 1000, false), factory);
         TrackedMember m1 = pool.acquire();
         TrackedMember m2 = pool.acquire();
@@ -517,7 +513,7 @@ public class ResourcePoolLifecycleTest {
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ResourcePool<TrackedMember> pool = new ResourcePool<>(config, factory);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory);
         AtomicReference<TrackedMember> acquired = new AtomicReference<>();
         AtomicReference<Throwable> acquireError = new AtomicReference<>();
         CountDownLatch acquireDone = new CountDownLatch(1);
@@ -592,7 +588,7 @@ public class ResourcePoolLifecycleTest {
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ResourcePool<TrackedMember> pool = new ResourcePool<>(config, factory);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory);
         AtomicReference<TrackedMember> pMember = new AtomicReference<>();
         AtomicReference<Throwable> pError = new AtomicReference<>();
         CountDownLatch pDone = new CountDownLatch(1);
@@ -680,7 +676,7 @@ public class ResourcePoolLifecycleTest {
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ResourcePool<TrackedMember> pool = new ResourcePool<>(config, factory);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory);
         TrackedMember m = pool.acquire();
         rejectBeforeRelease.set(true);
         AtomicReference<TrackedMember> wMember = new AtomicReference<>();
@@ -767,7 +763,7 @@ public class ResourcePoolLifecycleTest {
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ResourcePool<TrackedMember> pool = new ResourcePool<>(config, factory);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory);
         TrackedMember m = pool.acquire();
         rejectBeforeAcquire.set(true);
         AtomicReference<TrackedMember> w1Member = new AtomicReference<>();
@@ -883,7 +879,7 @@ public class ResourcePoolLifecycleTest {
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ResourcePool<TrackedMember> pool = new ResourcePool<>(config, factory);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory);
         AtomicBoolean prestartResult = new AtomicBoolean(false);
         AtomicReference<Throwable> prestartError = new AtomicReference<>();
         CountDownLatch prestartDone = new CountDownLatch(1);
@@ -961,7 +957,7 @@ public class ResourcePoolLifecycleTest {
     @Test
     public void testAwaitTerminationTimeoutTrueAndInterrupt() throws Exception {
         TrackingFactory factory = new TrackingFactory();
-        ResourcePool<TrackedMember> pool = new ResourcePool<>(
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
                 config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), factory);
         TrackedMember held = pool.acquire();
         try {
@@ -999,7 +995,7 @@ public class ResourcePoolLifecycleTest {
     @Test
     public void testRepeatedShutdownIdempotentAndClose() throws Exception {
         TrackingFactory factory = new TrackingFactory();
-        ResourcePool<TrackedMember> pool = new ResourcePool<>(
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
                 config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), factory);
         TrackedMember m = pool.acquire();
         pool.release(m);
@@ -1013,7 +1009,7 @@ public class ResourcePoolLifecycleTest {
         Assert.assertEquals(factory.createdIds, factory.destroyedIds);
 
         TrackingFactory closeFactory = new TrackingFactory();
-        try (Pool<TrackedMember> closePool = new ResourcePool<>(
+        try (Pool<TrackedMember> closePool = new ConcurrentPool<>(
                 config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), closeFactory)) {
             TrackedMember cm = closePool.acquire();
             closePool.release(cm);
@@ -1026,7 +1022,7 @@ public class ResourcePoolLifecycleTest {
     public void testDestroyExceptionStillTerminatesAndCounts() throws Exception {
         TrackingFactory factory = new TrackingFactory();
         factory.failDestroy = true;
-        try (Pool<TrackedMember> pool = new ResourcePool<>(
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(
                 config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), factory)) {
             TrackedMember m = pool.acquire();
             pool.release(m);
@@ -1041,25 +1037,25 @@ public class ResourcePoolLifecycleTest {
     // ==================== 预设池与预启动 ====================
 
     @Test
-    public void testSimplePoolPreset() throws Exception {
+    public void testLazyFixedPoolPreset() throws Exception {
         TrackingFactory factory = new TrackingFactory();
         Set<Long> before = maintenanceThreadIds();
-        try (Pool<TrackedMember> pool = Pools.newSimplePool(2, factory)) {
-            Assert.assertEquals("simple 池应懒创建", 0, factory.createCount.get());
+        try (Pool<TrackedMember> pool = Pools.newLazyFixedPool(2, factory)) {
+            Assert.assertEquals("延迟固定池应懒创建", 0, factory.createCount.get());
             Assert.assertEquals(0, pool.stats().getPoolSize());
 
             TrackedMember m1 = pool.acquire();
             Assert.assertEquals(1, factory.createCount.get());
             pool.release(m1);
             TrackedMember reused = pool.acquire();
-            Assert.assertSame("simple 池应复用 idle 成员", m1, reused);
+            Assert.assertSame("延迟固定池应复用 idle 成员", m1, reused);
 
             TrackedMember m2 = pool.acquire();
             Assert.assertEquals(2, factory.createCount.get());
-            Assert.assertNull("simple 池不得超过并发上限", pool.tryAcquire(40, TimeUnit.MILLISECONDS));
+            Assert.assertNull("延迟固定池不得超过并发上限", pool.tryAcquire(40, TimeUnit.MILLISECONDS));
             pool.release(reused);
             pool.release(m2);
-            Assert.assertNull("simple 预设不应启动维护线程", findNewMaintenanceThread(before));
+            Assert.assertNull("延迟固定池预设不应启动维护线程", findNewMaintenanceThread(before));
         }
     }
 
@@ -1093,7 +1089,7 @@ public class ResourcePoolLifecycleTest {
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        try (ResourcePool<TrackedMember> pool = new ResourcePool<>(config, factory)) {
+        try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory)) {
             Assert.assertEquals(0, pool.stats().getCreatedCount());
             Assert.assertTrue(pool.prestartCoreMember());
             Assert.assertEquals(1, pool.stats().getCreatedCount());
@@ -1136,7 +1132,7 @@ public class ResourcePoolLifecycleTest {
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ResourcePool<TrackedMember> pool = new ResourcePool<>(config, blockingFactory);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, blockingFactory);
         AtomicBoolean prestartResult = new AtomicBoolean(false);
         AtomicReference<Throwable> prestartError = new AtomicReference<>();
         CountDownLatch prestartDone = new CountDownLatch(1);
@@ -1222,7 +1218,7 @@ public class ResourcePoolLifecycleTest {
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ResourcePool<TrackedMember> pool = new ResourcePool<>(config, factory);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory);
         TrackedMember held = pool.acquire();
         AtomicReference<TrackedMember> waiterMember = new AtomicReference<>();
         AtomicReference<Throwable> waiterError = new AtomicReference<>();

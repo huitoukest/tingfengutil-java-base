@@ -16,10 +16,10 @@ public interface Pool<T> extends AutoCloseable {
      * 借用一个成员。
      *
      * <p>使用配置的 {@code acquireTimeout}：0 表示不限时。等待超时抛
-     * {@link com.tingfeng.util.java.base.lang.exception.PoolAcquireTimeoutException}；
-     * 队列满且无法扩容抛 {@link com.tingfeng.util.java.base.lang.exception.PoolRejectedException}；
-     * 池已关闭抛 {@link com.tingfeng.util.java.base.lang.exception.PoolShutdownException}；
-     * 等待被中断时抛 {@link com.tingfeng.util.java.base.lang.exception.PoolException} 并恢复中断标记。</p>
+     * {@link com.tingfeng.util.java.base.pool.PoolAcquireTimeoutException}；
+     * 队列满且无法扩容抛 {@link com.tingfeng.util.java.base.pool.PoolRejectedException}；
+     * 池已关闭抛 {@link com.tingfeng.util.java.base.pool.PoolShutdownException}；
+     * 等待被中断时抛 {@link com.tingfeng.util.java.base.pool.PoolException} 并恢复中断标记。</p>
      *
      * <p>超时仅约束在等待队列中的等待时间，不约束工厂 {@code create}、{@code beforeAcquire}
      * 钩子的执行耗时以及空闲成员被拒绝后的重试耗时。</p>
@@ -40,9 +40,9 @@ public interface Pool<T> extends AutoCloseable {
      * @param unit    时间单位，不能为 {@code null}
      * @return 借出的成员；等待超时返回 {@code null}
      * @throws IllegalArgumentException timeout 为负
-     * @throws com.tingfeng.util.java.base.lang.exception.PoolRejectedException 队列已满且达到最大成员数
-     * @throws com.tingfeng.util.java.base.lang.exception.PoolShutdownException 池已关闭
-     * @throws com.tingfeng.util.java.base.lang.exception.PoolException 等待被中断（恢复中断标记）
+     * @throws com.tingfeng.util.java.base.pool.PoolRejectedException 队列已满且达到最大成员数
+     * @throws com.tingfeng.util.java.base.pool.PoolShutdownException 池已关闭
+     * @throws com.tingfeng.util.java.base.pool.PoolException 等待被中断（恢复中断标记）
      */
     T tryAcquire(long timeout, TimeUnit unit);
 

@@ -1,7 +1,9 @@
-package com.tingfeng.util.java.base.lang.exception;
+package com.tingfeng.util.java.base.pool;
+
+import com.tingfeng.util.java.base.lang.exception.BaseException;
 
 /**
- * 池操作基础异常
+ * 资源池异常。
  *
  * @author huitoukest
  */

@@ -1,7 +1,7 @@
-package com.tingfeng.util.java.base.lang.exception;
+package com.tingfeng.util.java.base.pool;
 
 /**
- * 借用池成员等待超时异常
+ * 借用池成员等待超时异常。
  *
  * @author huitoukest
  */

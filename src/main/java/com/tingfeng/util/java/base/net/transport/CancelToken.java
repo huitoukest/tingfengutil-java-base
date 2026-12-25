@@ -13,10 +13,10 @@ import java.util.List;
  */
 public final class CancelToken {
 
-    private boolean cancelled;
+    private volatile boolean cancelled;
     private final List<Runnable> listeners = new ArrayList<Runnable>();
 
-    public synchronized boolean isCancelled() {
+    public boolean isCancelled() {
         return cancelled;
     }
 

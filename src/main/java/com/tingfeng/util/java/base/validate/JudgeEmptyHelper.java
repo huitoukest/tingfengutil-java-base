@@ -16,11 +16,13 @@ import static com.tingfeng.util.java.base.lang.ObjectUtils.isEmpty;
  */
 public class JudgeEmptyHelper  implements ObjectDealReturnInter<Boolean> {
 
-    private boolean recursive;
-    private boolean isTrim;
+    private final boolean recursive;
+    private final boolean isTrim;
 
-    private static final JudgeEmptyHelper INSTANCE = new JudgeEmptyHelper();
-    private static volatile  Map<String, JudgeEmptyHelper> helperMap = new HashMap<>();
+    /**
+     * 按 (recursive, isTrim) 预计算的 4 个共享实例，索引为 (recursive ? 1 : 0, isTrim ? 1 : 0)
+     */
+    private static final JudgeEmptyHelper[][] INSTANCES = new JudgeEmptyHelper[2][2];
     /**
      * 保存判断条件和返回数组长度,以及,需要处理的数组内的元素
      */
@@ -58,9 +60,13 @@ public class JudgeEmptyHelper  implements ObjectDealReturnInter<Boolean> {
     }
 
 
-    private JudgeEmptyHelper(){
-        this.recursive = false;
-        this.isTrim = true;
+    static {
+        for (int recursiveIndex = 0; recursiveIndex < INSTANCES.length; recursiveIndex++) {
+            for (int trimIndex = 0; trimIndex < INSTANCES[recursiveIndex].length; trimIndex++) {
+                INSTANCES[recursiveIndex][trimIndex] =
+                        new JudgeEmptyHelper(recursiveIndex == 1, trimIndex == 1);
+            }
+        }
     }
 
     private JudgeEmptyHelper(boolean recursive, boolean isTrim) {
@@ -69,21 +75,13 @@ public class JudgeEmptyHelper  implements ObjectDealReturnInter<Boolean> {
     }
 
     /**
-     * double check ,提高性能
+     * 返回对应 (recursive, isTrim) 组合的预计算共享实例，无锁且无字符串拼接
      * @param recursive
      * @param isTrim
      * @return
      */
     public static JudgeEmptyHelper newInstance(boolean recursive, boolean isTrim) {
-        String key = getKey(recursive,isTrim);
-        if(helperMap.get(key) == null){
-            synchronized (helperMap){
-                if(helperMap.get(key) == null) {
-                    helperMap.put(key, new JudgeEmptyHelper(recursive, isTrim));
-                }
-            }
-        }
-        return helperMap.get(key);
+        return INSTANCES[recursive ? 1 : 0][isTrim ? 1 : 0];
     }
 
     /**
@@ -92,10 +90,6 @@ public class JudgeEmptyHelper  implements ObjectDealReturnInter<Boolean> {
      */
     public static JudgeEmptyHelper newInstance() {
         return newInstance(false,true);
-    }
-
-    private static String getKey(boolean recursive, boolean isTrim){
-        return String.valueOf(recursive) + String.valueOf(isTrim);
     }
 
     @Override

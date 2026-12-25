@@ -1,7 +1,8 @@
 package com.tingfeng.util.java.base.lang;
 
 import com.tingfeng.util.java.base.lang.inter.returnfunction.FunctionROne;
-import com.tingfeng.util.java.base.pool.FixedPoolHelper;
+import com.tingfeng.util.java.base.pool.Pool;
+import com.tingfeng.util.java.base.pool.Pools;
 
 import java.util.stream.Stream;
 
@@ -27,7 +28,7 @@ class StringAppendOps {
     /**
      * 公共的StringBuilder的资源，用于多线程时复用对象提高效率
      */
-    private static final FixedPoolHelper<StringBuilder> stringBuilderPool = new FixedPoolHelper<>(DEFAULT_MAX_SB_SIZE, () -> new StringBuilder(DEFAULT_INIT_SB_LENGTH), (sb) -> {
+    private static final Pool<StringBuilder> stringBuilderPool = Pools.newFixedPool(DEFAULT_MAX_SB_SIZE, () -> new StringBuilder(DEFAULT_INIT_SB_LENGTH), (sb) -> {
         int len = sb.length();
         if (len > DEFAULT_MAX_SB_LENGTH) {
             sb.delete(DEFAULT_MAX_SB_LENGTH, len);
@@ -87,7 +88,7 @@ class StringAppendOps {
      * @return
      */
     static String doAppend(FunctionROne<String, StringBuilder> functionROne) {
-        return stringBuilderPool.run(functionROne);
+        return stringBuilderPool.run(functionROne::run);
     }
 
     /**

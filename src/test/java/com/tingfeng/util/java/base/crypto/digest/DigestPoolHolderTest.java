@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.crypto.digest;
 
-import com.tingfeng.util.java.base.pool.FixedPoolHelper;
+import com.tingfeng.util.java.base.pool.Pool;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -27,8 +27,8 @@ public class DigestPoolHolderTest {
      */
     @Test
     public void testGetMessageDigestPoolSameAlgorithm() {
-        FixedPoolHelper<MessageDigest> pool1 = DigestPoolHolder.getMessageDigestPool("MD5");
-        FixedPoolHelper<MessageDigest> pool2 = DigestPoolHolder.getMessageDigestPool("MD5");
+        Pool<MessageDigest> pool1 = DigestPoolHolder.getMessageDigestPool("MD5");
+        Pool<MessageDigest> pool2 = DigestPoolHolder.getMessageDigestPool("MD5");
         Assert.assertSame("同一算法应返回相同的池实例", pool1, pool2);
     }
 
@@ -37,8 +37,8 @@ public class DigestPoolHolderTest {
      */
     @Test
     public void testGetMessageDigestPoolDifferentAlgorithm() {
-        FixedPoolHelper<MessageDigest> md5Pool = DigestPoolHolder.getMessageDigestPool("MD5");
-        FixedPoolHelper<MessageDigest> sha256Pool = DigestPoolHolder.getMessageDigestPool("SHA-256");
+        Pool<MessageDigest> md5Pool = DigestPoolHolder.getMessageDigestPool("MD5");
+        Pool<MessageDigest> sha256Pool = DigestPoolHolder.getMessageDigestPool("SHA-256");
         Assert.assertNotSame("不同算法应返回不同的池实例", md5Pool, sha256Pool);
     }
 
@@ -47,7 +47,7 @@ public class DigestPoolHolderTest {
      */
     @Test
     public void testMessageDigestPoolMd5Operation() {
-        FixedPoolHelper<MessageDigest> pool = DigestPoolHolder.getMessageDigestPool("MD5");
+        Pool<MessageDigest> pool = DigestPoolHolder.getMessageDigestPool("MD5");
         byte[] data = "test data".getBytes();
         byte[] result = pool.run(digest -> {
             digest.reset();
@@ -62,7 +62,7 @@ public class DigestPoolHolderTest {
      */
     @Test
     public void testMessageDigestPoolSha256Operation() {
-        FixedPoolHelper<MessageDigest> pool = DigestPoolHolder.getMessageDigestPool("SHA-256");
+        Pool<MessageDigest> pool = DigestPoolHolder.getMessageDigestPool("SHA-256");
         byte[] data = "test data".getBytes();
         byte[] result = pool.run(digest -> {
             digest.reset();
@@ -79,8 +79,8 @@ public class DigestPoolHolderTest {
      */
     @Test
     public void testGetMacPoolSameAlgorithm() {
-        FixedPoolHelper<Mac> pool1 = DigestPoolHolder.getMacPool("HmacSHA256");
-        FixedPoolHelper<Mac> pool2 = DigestPoolHolder.getMacPool("HmacSHA256");
+        Pool<Mac> pool1 = DigestPoolHolder.getMacPool("HmacSHA256");
+        Pool<Mac> pool2 = DigestPoolHolder.getMacPool("HmacSHA256");
         Assert.assertSame("同一算法应返回相同的 Mac 池实例", pool1, pool2);
     }
 
@@ -89,8 +89,8 @@ public class DigestPoolHolderTest {
      */
     @Test
     public void testGetMacPoolDifferentAlgorithm() {
-        FixedPoolHelper<Mac> pool256 = DigestPoolHolder.getMacPool("HmacSHA256");
-        FixedPoolHelper<Mac> pool512 = DigestPoolHolder.getMacPool("HmacSHA512");
+        Pool<Mac> pool256 = DigestPoolHolder.getMacPool("HmacSHA256");
+        Pool<Mac> pool512 = DigestPoolHolder.getMacPool("HmacSHA512");
         Assert.assertNotSame("不同算法应返回不同的 Mac 池实例", pool256, pool512);
     }
 
@@ -99,7 +99,7 @@ public class DigestPoolHolderTest {
      */
     @Test
     public void testMacPoolOperation() {
-        FixedPoolHelper<Mac> pool = DigestPoolHolder.getMacPool("HmacSHA256");
+        Pool<Mac> pool = DigestPoolHolder.getMacPool("HmacSHA256");
         byte[] data = "test data".getBytes();
         byte[] keyBytes = "secret-key-12345".getBytes();
         byte[] result = pool.run(mac -> {
@@ -123,8 +123,8 @@ public class DigestPoolHolderTest {
      */
     @Test
     public void testGetKeyGeneratorPoolSameAlgorithm() {
-        FixedPoolHelper<KeyGenerator> pool1 = DigestPoolHolder.getKeyGeneratorPool("HmacSHA256");
-        FixedPoolHelper<KeyGenerator> pool2 = DigestPoolHolder.getKeyGeneratorPool("HmacSHA256");
+        Pool<KeyGenerator> pool1 = DigestPoolHolder.getKeyGeneratorPool("HmacSHA256");
+        Pool<KeyGenerator> pool2 = DigestPoolHolder.getKeyGeneratorPool("HmacSHA256");
         Assert.assertSame("同一算法应返回相同的 KeyGenerator 池实例", pool1, pool2);
     }
 
@@ -133,8 +133,8 @@ public class DigestPoolHolderTest {
      */
     @Test
     public void testGetKeyGeneratorPoolDifferentAlgorithm() {
-        FixedPoolHelper<KeyGenerator> pool256 = DigestPoolHolder.getKeyGeneratorPool("HmacSHA256");
-        FixedPoolHelper<KeyGenerator> pool512 = DigestPoolHolder.getKeyGeneratorPool("HmacSHA512");
+        Pool<KeyGenerator> pool256 = DigestPoolHolder.getKeyGeneratorPool("HmacSHA256");
+        Pool<KeyGenerator> pool512 = DigestPoolHolder.getKeyGeneratorPool("HmacSHA512");
         Assert.assertNotSame("不同算法应返回不同的 KeyGenerator 池实例", pool256, pool512);
     }
 
@@ -143,7 +143,7 @@ public class DigestPoolHolderTest {
      */
     @Test
     public void testKeyGeneratorPoolOperation() {
-        FixedPoolHelper<KeyGenerator> pool = DigestPoolHolder.getKeyGeneratorPool("HmacSHA256");
+        Pool<KeyGenerator> pool = DigestPoolHolder.getKeyGeneratorPool("HmacSHA256");
         byte[] keyBytes = pool.run(keyGenerator -> keyGenerator.generateKey().getEncoded());
         Assert.assertNotNull("生成的密钥不能为空", keyBytes);
         Assert.assertTrue("生成的密钥长度应大于 0", keyBytes.length > 0);
@@ -156,8 +156,8 @@ public class DigestPoolHolderTest {
      */
     @Test
     public void testDifferentPoolTypesIsolation() {
-        FixedPoolHelper<MessageDigest> mdPool = DigestPoolHolder.getMessageDigestPool("SHA-256");
-        FixedPoolHelper<Mac> macPool = DigestPoolHolder.getMacPool("HmacSHA256");
+        Pool<MessageDigest> mdPool = DigestPoolHolder.getMessageDigestPool("SHA-256");
+        Pool<Mac> macPool = DigestPoolHolder.getMacPool("HmacSHA256");
         // 相同算法名称但不同类型应返回不同的池
         Assert.assertNotNull("MessageDigest 池不应为空", mdPool);
         Assert.assertNotNull("Mac 池不应为空", macPool);
@@ -169,7 +169,7 @@ public class DigestPoolHolderTest {
      */
     @Test
     public void testSharedPoolWithUtils() {
-        FixedPoolHelper<MessageDigest> holderPool = DigestPoolHolder.getMessageDigestPool("MD5");
+        Pool<MessageDigest> holderPool = DigestPoolHolder.getMessageDigestPool("MD5");
         // 通过 MessageDigestUtils 间接获取（它委托给 DigestPoolHolder）
         byte[] data = "shared pool test".getBytes();
         byte[] result = holderPool.run(digest -> {
@@ -195,7 +195,7 @@ public class DigestPoolHolderTest {
         for (int i = 0; i < threadCount; i++) {
             executor.submit(() -> {
                 try {
-                    FixedPoolHelper<MessageDigest> pool = DigestPoolHolder.getMessageDigestPool("SHA-256");
+                    Pool<MessageDigest> pool = DigestPoolHolder.getMessageDigestPool("SHA-256");
                     byte[] result = pool.run(digest -> {
                         digest.reset();
                         return digest.digest("concurrent test".getBytes());
@@ -229,7 +229,7 @@ public class DigestPoolHolderTest {
         for (int i = 0; i < threadCount; i++) {
             executor.submit(() -> {
                 try {
-                    FixedPoolHelper<MessageDigest> pool = DigestPoolHolder.getMessageDigestPool("MD5");
+                    Pool<MessageDigest> pool = DigestPoolHolder.getMessageDigestPool("MD5");
                     byte[] result = pool.run(digest -> {
                         digest.reset();
                         return digest.digest("test".getBytes());
@@ -243,7 +243,7 @@ public class DigestPoolHolderTest {
             });
             executor.submit(() -> {
                 try {
-                    FixedPoolHelper<Mac> pool = DigestPoolHolder.getMacPool("HmacSHA256");
+                    Pool<Mac> pool = DigestPoolHolder.getMacPool("HmacSHA256");
                     byte[] keyBytes = "test-key-123456".getBytes();
                     byte[] result = pool.run(mac -> {
                         try {
@@ -264,7 +264,7 @@ public class DigestPoolHolderTest {
             });
             executor.submit(() -> {
                 try {
-                    FixedPoolHelper<KeyGenerator> pool = DigestPoolHolder.getKeyGeneratorPool("HmacSHA256");
+                    Pool<KeyGenerator> pool = DigestPoolHolder.getKeyGeneratorPool("HmacSHA256");
                     byte[] key = pool.run(kg -> kg.generateKey().getEncoded());
                     Assert.assertTrue("生成的密钥长度应大于 0", key.length > 0);
                 } catch (Throwable t) {
@@ -290,12 +290,12 @@ public class DigestPoolHolderTest {
         ExecutorService executor = Executors.newFixedThreadPool(threadCount);
         CountDownLatch latch = new CountDownLatch(threadCount);
         AtomicReference<Throwable> exception = new AtomicReference<>();
-        AtomicReference<FixedPoolHelper<MessageDigest>> firstPool = new AtomicReference<>();
+        AtomicReference<Pool<MessageDigest>> firstPool = new AtomicReference<>();
 
         for (int i = 0; i < threadCount; i++) {
             executor.submit(() -> {
                 try {
-                    FixedPoolHelper<MessageDigest> pool = DigestPoolHolder.getMessageDigestPool("SHA-512");
+                    Pool<MessageDigest> pool = DigestPoolHolder.getMessageDigestPool("SHA-512");
                     if (firstPool.get() == null) {
                         firstPool.compareAndSet(null, pool);
                     }
