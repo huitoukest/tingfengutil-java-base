@@ -37,7 +37,7 @@ public class ConcurrentPoolLifecycleTest {
 
         Assert.assertEquals(1, config.getCorePoolSize());
         Assert.assertEquals(4, config.getMaximumPoolSize());
-        Assert.assertEquals(MemberCreationPolicy.QUEUE_FIRST, config.getMemberCreationPolicy());
+        Assert.assertEquals(MemberAcquirePolicy.QUEUE_FIRST, config.getMemberAcquirePolicy());
         Assert.assertEquals(Integer.MAX_VALUE, config.getWaitQueueCapacity());
         Assert.assertFalse(config.isAllowCoreMemberTimeout());
         Assert.assertEquals(60_000L, config.getKeepAliveMillis());
@@ -78,7 +78,7 @@ public class ConcurrentPoolLifecycleTest {
 
     @Test
     public void testBasicAcquireReleaseRunAcceptAndTryAcquireTimeout() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         PoolConfig config = PoolConfig.builder()
                 .corePoolSize(1)
                 .maximumPoolSize(1)
@@ -86,10 +86,10 @@ public class ConcurrentPoolLifecycleTest {
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config, factory)) {
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config, source)) {
             TrackedMember first = pool.acquire();
             Assert.assertNotNull(first);
-            Assert.assertEquals(1, factory.createCount.get());
+            Assert.assertEquals(1, source.acquireCount.get());
             Assert.assertEquals(1, pool.stats().getActiveCount());
 
             try {
@@ -112,7 +112,7 @@ public class ConcurrentPoolLifecycleTest {
             Assert.assertEquals("id=" + first.getId(), result);
             Assert.assertEquals(0, pool.stats().getActiveCount());
 
-            pool.accept(m -> Assert.assertFalse(m.isDestroyed()));
+            pool.accept(m -> Assert.assertFalse(m.isReleased()));
             Assert.assertEquals(0, pool.stats().getActiveCount());
 
             try {
@@ -132,10 +132,10 @@ public class ConcurrentPoolLifecycleTest {
 
     @Test
     public void testIllegalReleaseArguments() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
-        TrackingFactory otherFactory = new TrackingFactory();
-        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), factory);
-             Pool<TrackedMember> otherPool = new ConcurrentPool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), otherFactory)) {
+        TrackingSource source = new TrackingSource();
+        TrackingSource otherSource = new TrackingSource();
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config(1, 1, MemberAcquirePolicy.QUEUE_FIRST, 0, 0, 1000, false), source);
+             Pool<TrackedMember> otherPool = new ConcurrentPool<>(config(1, 1, MemberAcquirePolicy.QUEUE_FIRST, 0, 0, 1000, false), otherSource)) {
             TrackedMember foreign = otherPool.acquire();
             try {
                 assertIllegalRelease(() -> pool.release(null), "release(null)");
@@ -154,15 +154,15 @@ public class ConcurrentPoolLifecycleTest {
 
     @Test
     public void testKeepAliveEvictsOnlyAboveCore() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         PoolConfig config = PoolConfig.builder()
                 .corePoolSize(1)
                 .maximumPoolSize(3)
-                .memberCreationPolicy(MemberCreationPolicy.MAX_MEMBER_FIRST)
+                .memberAcquirePolicy(MemberAcquirePolicy.MAX_MEMBER_FIRST)
                 .keepAlive(60, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(15, TimeUnit.MILLISECONDS)
                 .build();
-        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config, factory)) {
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config, source)) {
             TrackedMember m1 = pool.acquire();
             TrackedMember m2 = pool.acquire();
             TrackedMember m3 = pool.acquire();
@@ -173,15 +173,15 @@ public class ConcurrentPoolLifecycleTest {
 
             waitUntil(() -> pool.stats().getIdleCount() == 1
                             && pool.stats().getPoolSize() == 1
-                            && factory.destroyCount.get() == 2,
+                            && source.releaseCount.get() == 2,
                     2000, "keepAlive 应只淘汰超出 core 的空闲成员");
-            Assert.assertEquals(2, factory.destroyedIds.size());
-            Assert.assertEquals(3, pool.stats().getCreatedCount());
+            Assert.assertEquals(2, source.releasedIds.size());
+            Assert.assertEquals(3, pool.stats().getAcquiredCount());
 
             TrackedMember retained = pool.acquire();
             Assert.assertTrue("保留的 core 成员应为已有实例",
                     retained == m1 || retained == m2 || retained == m3);
-            Assert.assertFalse(retained.isDestroyed());
+            Assert.assertFalse(retained.isReleased());
             pool.release(retained);
             assertStatsNonNegative(pool.stats());
         }
@@ -189,27 +189,27 @@ public class ConcurrentPoolLifecycleTest {
 
     @Test
     public void testAllowCoreMemberTimeoutEvictsToZero() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         PoolConfig config = PoolConfig.builder()
                 .corePoolSize(1)
                 .maximumPoolSize(2)
-                .memberCreationPolicy(MemberCreationPolicy.MAX_MEMBER_FIRST)
+                .memberAcquirePolicy(MemberAcquirePolicy.MAX_MEMBER_FIRST)
                 .keepAlive(60, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(15, TimeUnit.MILLISECONDS)
                 .allowCoreMemberTimeout(true)
                 .build();
-        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config, factory)) {
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config, source)) {
             TrackedMember first = pool.acquire();
             pool.release(first);
 
             waitUntil(() -> pool.stats().getPoolSize() == 0
                             && pool.stats().getIdleCount() == 0
-                            && factory.destroyCount.get() == 1,
+                            && source.releaseCount.get() == 1,
                     2000, "allowCoreMemberTimeout=true 时 core 空闲成员也应淘汰到 0");
-            Assert.assertTrue(first.isDestroyed());
+            Assert.assertTrue(first.isReleased());
 
             TrackedMember next = pool.acquire();
-            Assert.assertNotEquals("-core 成员淘汰后应重新创建", first.getId(), next.getId());
+            Assert.assertNotEquals("-core 成员淘汰后应重新获取", first.getId(), next.getId());
             pool.release(next);
         }
     }
@@ -217,43 +217,43 @@ public class ConcurrentPoolLifecycleTest {
     // ==================== maxLifetime ====================
 
     @Test
-    public void testMaxLifetimeNotDestroyedWhileBorrowedAndDestroyedOnRelease() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
-        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 80, 15, false), factory)) {
+    public void testMaxLifetimeNotReleasedWhileBorrowedAndReleasedOnRelease() throws Exception {
+        TrackingSource source = new TrackingSource();
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config(1, 1, MemberAcquirePolicy.QUEUE_FIRST, 0, 80, 15, false), source)) {
             TrackedMember borrowed = pool.acquire();
             long deadline = System.currentTimeMillis() + 150;
             while (System.currentTimeMillis() < deadline) {
                 Thread.sleep(5);
             }
-            Assert.assertEquals("借出中到期成员不得被销毁", 0, factory.destroyCount.get());
-            Assert.assertFalse(borrowed.isDestroyed());
+            Assert.assertEquals("借出中到期成员不得被释放", 0, source.releaseCount.get());
+            Assert.assertFalse(borrowed.isReleased());
 
             pool.release(borrowed);
-            waitUntil(() -> factory.destroyCount.get() == 1 && pool.stats().getDestroyedCount() == 1,
-                    1500, "归还时已到期成员应直接销毁");
-            Assert.assertTrue(borrowed.isDestroyed());
+            waitUntil(() -> source.releaseCount.get() == 1 && pool.stats().getReleasedCount() == 1,
+                    1500, "归还时已到期成员应直接释放");
+            Assert.assertTrue(borrowed.isReleased());
 
             TrackedMember fresh = pool.acquire();
             Assert.assertNotEquals("到期后应得到新实例", borrowed.getId(), fresh.getId());
-            Assert.assertEquals(2, pool.stats().getCreatedCount());
+            Assert.assertEquals(2, pool.stats().getAcquiredCount());
             pool.release(fresh);
         }
     }
 
     @Test
-    public void testMaxLifetimeDestroysExpiredIdleIncludingCore() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
-        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 80, 15, false), factory)) {
+    public void testMaxLifetimeReleasesExpiredIdleIncludingCore() throws Exception {
+        TrackingSource source = new TrackingSource();
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config(1, 1, MemberAcquirePolicy.QUEUE_FIRST, 0, 80, 15, false), source)) {
             TrackedMember first = pool.acquire();
             pool.release(first);
 
-            waitUntil(() -> factory.destroyedIds.contains(first.getId())
+            waitUntil(() -> source.releasedIds.contains(first.getId())
                             && pool.stats().getIdleCount() == 0
                             && pool.stats().getPoolSize() == 0,
-                    2000, "维护线程应销毁已到期的 core 空闲成员");
+                    2000, "维护线程应释放已到期的 core 空闲成员");
 
             TrackedMember next = pool.acquire();
-            Assert.assertNotEquals("core 空闲成员到期后应懒创建新实例", first.getId(), next.getId());
+            Assert.assertNotEquals("core 空闲成员到期后应懒获取新实例", first.getId(), next.getId());
             pool.release(next);
         }
     }
@@ -261,8 +261,8 @@ public class ConcurrentPoolLifecycleTest {
     @Test
     public void testMaxLifetimeDoesNotResetOnReuse() throws Exception {
         // 维护周期设长，确保成员更新只来自 acquire 路径的到期判定，而非维护线程淘汰。
-        TrackingFactory factory = new TrackingFactory();
-        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 150, 60_000, false), factory)) {
+        TrackingSource source = new TrackingSource();
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config(1, 1, MemberAcquirePolicy.QUEUE_FIRST, 0, 150, 60_000, false), source)) {
             TrackedMember first = pool.acquire();
             int firstId = first.getId();
             pool.release(first);
@@ -280,17 +280,17 @@ public class ConcurrentPoolLifecycleTest {
                 }
                 Thread.sleep(25);
             }
-            Assert.assertTrue("反复短借还累计超过 maxLifetime 后应更换实例（创建时间不重置）", replaced);
-            Assert.assertTrue("旧实例应被销毁", factory.destroyedIds.contains(firstId));
-            Assert.assertTrue(pool.stats().getCreatedCount() >= 2);
+            Assert.assertTrue("反复短借还累计超过 maxLifetime 后应更换实例（获取时间不重置）", replaced);
+            Assert.assertTrue("旧实例应被释放", source.releasedIds.contains(firstId));
+            Assert.assertTrue(pool.stats().getAcquiredCount() >= 2);
         }
     }
 
     @Test
     public void testAcquireDoesNotHandOutExpiredIdle() throws Exception {
         // 维护周期远大于 maxLifetime，强制由 acquire 判断 idle 成员是否到期。
-        TrackingFactory factory = new TrackingFactory();
-        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 60, 60_000, false), factory)) {
+        TrackingSource source = new TrackingSource();
+        try (Pool<TrackedMember> pool = new ConcurrentPool<>(config(1, 1, MemberAcquirePolicy.QUEUE_FIRST, 0, 60, 60_000, false), source)) {
             TrackedMember old = pool.acquire();
             pool.release(old);
 
@@ -298,11 +298,11 @@ public class ConcurrentPoolLifecycleTest {
             while (System.currentTimeMillis() < deadline) {
                 Thread.sleep(5);
             }
-            Assert.assertEquals("维护线程尚未触发，旧成员仍在 idle", 0, factory.destroyCount.get());
+            Assert.assertEquals("维护线程尚未触发，旧成员仍在 idle", 0, source.releaseCount.get());
 
             TrackedMember fresh = pool.acquire();
             Assert.assertNotEquals("不得发出已过期的 idle 成员", old.getId(), fresh.getId());
-            Assert.assertTrue("过期 idle 成员应被销毁", factory.destroyedIds.contains(old.getId()));
+            Assert.assertTrue("过期 idle 成员应被释放", source.releasedIds.contains(old.getId()));
             pool.release(fresh);
         }
     }
@@ -311,13 +311,13 @@ public class ConcurrentPoolLifecycleTest {
 
     @Test
     public void testMaintenanceThreadLazyStartAndPromptShutdown() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         Set<Long> before = maintenanceThreadIds();
 
-        PoolConfig config = config(1, 2, MemberCreationPolicy.MAX_MEMBER_FIRST, 60, 0, 60_000, false);
-        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory);
+        PoolConfig config = config(1, 2, MemberAcquirePolicy.MAX_MEMBER_FIRST, 60, 0, 60_000, false);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, source);
         try {
-            Assert.assertNull("无成员创建前不应启动维护线程", findNewMaintenanceThread(before));
+            Assert.assertNull("无成员获取前不应启动维护线程", findNewMaintenanceThread(before));
 
             TrackedMember m = pool.acquire();
             Thread maintenance = null;
@@ -328,7 +328,7 @@ public class ConcurrentPoolLifecycleTest {
                     Thread.sleep(10);
                 }
             }
-            Assert.assertNotNull("存在可淘汰条件且已创建成员后应懒启动维护线程", maintenance);
+            Assert.assertNotNull("存在可淘汰条件且已获取成员后应懒启动维护线程", maintenance);
             Assert.assertTrue("维护线程必须是 daemon", maintenance.isDaemon());
             Assert.assertTrue(maintenance.getName().startsWith("pool-maintenance-"));
             final Thread maintenanceThread = maintenance;
@@ -352,9 +352,9 @@ public class ConcurrentPoolLifecycleTest {
 
     @Test
     public void testGracefulShutdownServesWaiters() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
-                config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), factory);
+                config(1, 1, MemberAcquirePolicy.QUEUE_FIRST, 0, 0, 1000, false), source);
         TrackedMember m1 = pool.acquire();
         AtomicReference<TrackedMember> waiterMember = new AtomicReference<>();
         AtomicReference<Throwable> waiterError = new AtomicReference<>();
@@ -385,11 +385,11 @@ public class ConcurrentPoolLifecycleTest {
             pool.release(waiterMember.get());
             Assert.assertTrue(pool.awaitTermination(1500, TimeUnit.MILLISECONDS));
             Assert.assertTrue(pool.isTerminated());
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
-            Assert.assertEquals(1, pool.stats().getDestroyedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
+            Assert.assertEquals(1, pool.stats().getReleasedCount());
             Assert.assertEquals(0, pool.stats().getActiveCount());
             Assert.assertEquals(0, pool.stats().getWaitQueueSize());
-            Assert.assertEquals(factory.createdIds, factory.destroyedIds);
+            Assert.assertEquals(source.acquiredIds, source.releasedIds);
         } finally {
             TrackedMember held = waiterMember.get();
             if (held != null && pool.stats().getActiveCount() > 0) {
@@ -405,11 +405,11 @@ public class ConcurrentPoolLifecycleTest {
     }
 
     @Test
-    public void testShutdownNowFailsWaitersAndDestroysOnRelease() throws Exception {
+    public void testShutdownNowFailsWaitersAndReleasesOnRelease() throws Exception {
         // 不保留 idle 成员，确保等待者确实进入等待队列而非直接拿到 idle 成员。
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
-                config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), factory);
+                config(1, 1, MemberAcquirePolicy.QUEUE_FIRST, 0, 0, 1000, false), source);
         TrackedMember active = pool.acquire();
 
         AtomicReference<Throwable> waiterError = new AtomicReference<>();
@@ -432,17 +432,17 @@ public class ConcurrentPoolLifecycleTest {
             Assert.assertTrue("等待者应立即失败", waiterDone.await(1000, TimeUnit.MILLISECONDS));
             Assert.assertTrue("shutdownNow 应让等待者以 PoolShutdownException 失败",
                     waiterError.get() instanceof PoolShutdownException);
-            Assert.assertFalse("借出成员不得被强行销毁", active.isDestroyed());
-            Assert.assertEquals(0, pool.stats().getDestroyedCount());
+            Assert.assertFalse("借出成员不得被强行释放", active.isReleased());
+            Assert.assertEquals(0, pool.stats().getReleasedCount());
             assertShutdownRejected(pool);
 
             pool.release(active);
             released = true;
             Assert.assertTrue(pool.awaitTermination(1500, TimeUnit.MILLISECONDS));
-            Assert.assertTrue("借出成员归还时应被销毁", active.isDestroyed());
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
-            Assert.assertEquals(1, pool.stats().getDestroyedCount());
-            Assert.assertEquals(factory.createdIds, factory.destroyedIds);
+            Assert.assertTrue("借出成员归还时应被释放", active.isReleased());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
+            Assert.assertEquals(1, pool.stats().getReleasedCount());
+            Assert.assertEquals(source.acquiredIds, source.releasedIds);
         } finally {
             if (!released) {
                 try {
@@ -457,10 +457,10 @@ public class ConcurrentPoolLifecycleTest {
     }
 
     @Test
-    public void testShutdownNowDestroysIdleImmediately() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+    public void testShutdownNowReleasesIdleImmediately() throws Exception {
+        TrackingSource source = new TrackingSource();
         ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
-                config(2, 2, MemberCreationPolicy.MAX_MEMBER_FIRST, 0, 0, 1000, false), factory);
+                config(2, 2, MemberAcquirePolicy.MAX_MEMBER_FIRST, 0, 0, 1000, false), source);
         TrackedMember m1 = pool.acquire();
         TrackedMember m2 = pool.acquire();
         pool.release(m1);
@@ -468,12 +468,12 @@ public class ConcurrentPoolLifecycleTest {
         try {
             Assert.assertEquals(2, pool.stats().getIdleCount());
             pool.shutdownNow();
-            Assert.assertTrue("idle 成员应立即销毁", m1.isDestroyed() && m2.isDestroyed());
+            Assert.assertTrue("idle 成员应立即释放", m1.isReleased() && m2.isReleased());
             Assert.assertEquals(0, pool.stats().getIdleCount());
-            Assert.assertEquals(2, pool.stats().getDestroyedCount());
+            Assert.assertEquals(2, pool.stats().getReleasedCount());
             Assert.assertTrue(pool.awaitTermination(1000, TimeUnit.MILLISECONDS));
-            Assert.assertEquals(2, pool.stats().getCreatedCount());
-            Assert.assertEquals(factory.createdIds, factory.destroyedIds);
+            Assert.assertEquals(2, pool.stats().getAcquiredCount());
+            Assert.assertEquals(source.acquiredIds, source.releasedIds);
         } finally {
             pool.shutdownNow();
         }
@@ -481,11 +481,11 @@ public class ConcurrentPoolLifecycleTest {
 
     @Test
     public void testShutdownNowDuringBeforeAcquireRejectsInFlightAcquire() throws Exception {
-        TrackingFactory base = new TrackingFactory();
+        TrackingSource base = new TrackingSource();
         AtomicBoolean firstBeforeAcquire = new AtomicBoolean(false);
         CountDownLatch beforeAcquireEntered = new CountDownLatch(1);
         CountDownLatch releaseBeforeAcquire = new CountDownLatch(1);
-        PoolMemberFactory<TrackedMember> factory = new PoolMemberFactory<TrackedMember>() {
+        PoolMemberSource<TrackedMember> source = new PoolMemberSource<TrackedMember>() {
             @Override
             public TrackedMember acquire() throws Exception {
                 return base.acquire();
@@ -508,12 +508,12 @@ public class ConcurrentPoolLifecycleTest {
         PoolConfig config = PoolConfig.builder()
                 .corePoolSize(1)
                 .maximumPoolSize(1)
-                .memberCreationPolicy(MemberCreationPolicy.QUEUE_FIRST)
+                .memberAcquirePolicy(MemberAcquirePolicy.QUEUE_FIRST)
                 .waitQueueCapacity(0)
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, source);
         AtomicReference<TrackedMember> acquired = new AtomicReference<>();
         AtomicReference<Throwable> acquireError = new AtomicReference<>();
         CountDownLatch acquireDone = new CountDownLatch(1);
@@ -542,13 +542,13 @@ public class ConcurrentPoolLifecycleTest {
             waitUntil(() -> {
                 PoolStats s = pool.stats();
                 return s.getPoolSize() == 0 && s.getActiveCount() == 0 && s.getIdleCount() == 0
-                        && s.getCreatedCount() == 1 && s.getDestroyedCount() == 1
-                        && s.getPendingCreateCount() == 0;
-            }, 1000, "in-flight 成员应被销毁且统计清零");
+                        && s.getAcquiredCount() == 1 && s.getReleasedCount() == 1
+                        && s.getPendingAcquireCount() == 0;
+            }, 1000, "in-flight 成员应被释放且统计清零");
             Assert.assertTrue(pool.awaitTermination(1000, TimeUnit.MILLISECONDS));
             Assert.assertTrue(pool.isShutdown());
             Assert.assertTrue(pool.isTerminated());
-            Assert.assertEquals(base.createdIds, base.destroyedIds);
+            Assert.assertEquals(base.acquiredIds, base.releasedIds);
         } finally {
             releaseBeforeAcquire.countDown();
             acquirer.interrupt();
@@ -560,17 +560,17 @@ public class ConcurrentPoolLifecycleTest {
     // ==================== 优雅关闭活性与 prestart 失败授权 ====================
 
     @Test
-    public void testGracefulShutdownFailsWaitersWhenCreateAborted() throws Exception {
-        TrackingFactory base = new TrackingFactory();
-        AtomicBoolean firstCreateStarted = new AtomicBoolean(false);
-        CountDownLatch createEntered = new CountDownLatch(1);
-        CountDownLatch releaseCreate = new CountDownLatch(1);
-        PoolMemberFactory<TrackedMember> factory = new PoolMemberFactory<TrackedMember>() {
+    public void testGracefulShutdownFailsWaitersWhenAcquireAborted() throws Exception {
+        TrackingSource base = new TrackingSource();
+        AtomicBoolean firstAcquireStarted = new AtomicBoolean(false);
+        CountDownLatch acquireEntered = new CountDownLatch(1);
+        CountDownLatch releaseAcquire = new CountDownLatch(1);
+        PoolMemberSource<TrackedMember> source = new PoolMemberSource<TrackedMember>() {
             @Override
             public TrackedMember acquire() throws Exception {
-                if (firstCreateStarted.compareAndSet(false, true)) {
-                    createEntered.countDown();
-                    releaseCreate.await();
+                if (firstAcquireStarted.compareAndSet(false, true)) {
+                    acquireEntered.countDown();
+                    releaseAcquire.await();
                 }
                 return base.acquire();
             }
@@ -583,12 +583,12 @@ public class ConcurrentPoolLifecycleTest {
         PoolConfig config = PoolConfig.builder()
                 .corePoolSize(1)
                 .maximumPoolSize(1)
-                .memberCreationPolicy(MemberCreationPolicy.QUEUE_FIRST)
+                .memberAcquirePolicy(MemberAcquirePolicy.QUEUE_FIRST)
                 .waitQueueCapacity(2)
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, source);
         AtomicReference<TrackedMember> pMember = new AtomicReference<>();
         AtomicReference<Throwable> pError = new AtomicReference<>();
         CountDownLatch pDone = new CountDownLatch(1);
@@ -615,19 +615,19 @@ public class ConcurrentPoolLifecycleTest {
         });
         producer.start();
         try {
-            Assert.assertTrue("首次 create 应已进入阻塞", createEntered.await(1000, TimeUnit.MILLISECONDS));
-            waitUntil(() -> pool.stats().getPendingCreateCount() == 1, 1000, "pendingCreate 应为 1");
+            Assert.assertTrue("首次 acquire 应已进入阻塞", acquireEntered.await(1000, TimeUnit.MILLISECONDS));
+            waitUntil(() -> pool.stats().getPendingAcquireCount() == 1, 1000, "pendingAcquire 应为 1");
             waiter.start();
             waitUntil(() -> pool.stats().getWaitQueueSize() == 1, 1000, "等待者应进入队列");
 
             pool.shutdown();
-            releaseCreate.countDown();
+            releaseAcquire.countDown();
 
-            Assert.assertTrue("创建线程应尽快退出", pDone.await(1000, TimeUnit.MILLISECONDS));
+            Assert.assertTrue("获取线程应尽快退出", pDone.await(1000, TimeUnit.MILLISECONDS));
             Assert.assertTrue("等待者应尽快退出且不挂起", wDone.await(1000, TimeUnit.MILLISECONDS));
-            Assert.assertNull("创建线程不应返回成员", pMember.get());
+            Assert.assertNull("获取线程不应返回成员", pMember.get());
             Assert.assertNull("等待者不应返回成员", wMember.get());
-            Assert.assertTrue("创建线程应收到 PoolShutdownException",
+            Assert.assertTrue("获取线程应收到 PoolShutdownException",
                     pError.get() instanceof PoolShutdownException);
             Assert.assertTrue("等待者应收到 PoolShutdownException",
                     wError.get() instanceof PoolShutdownException);
@@ -635,12 +635,12 @@ public class ConcurrentPoolLifecycleTest {
             waitUntil(() -> {
                 PoolStats s = pool.stats();
                 return s.getPoolSize() == 0 && s.getActiveCount() == 0 && s.getIdleCount() == 0
-                        && s.getWaitQueueSize() == 0 && s.getPendingCreateCount() == 0
-                        && s.getCreatedCount() == 1 && s.getDestroyedCount() == 1;
-            }, 1000, "中止创建的成员与等待队列应全部清理");
-            Assert.assertEquals(base.createdIds, base.destroyedIds);
+                        && s.getWaitQueueSize() == 0 && s.getPendingAcquireCount() == 0
+                        && s.getAcquiredCount() == 1 && s.getReleasedCount() == 1;
+            }, 1000, "中止获取的成员与等待队列应全部清理");
+            Assert.assertEquals(base.acquiredIds, base.releasedIds);
         } finally {
-            releaseCreate.countDown();
+            releaseAcquire.countDown();
             producer.interrupt();
             waiter.interrupt();
             pool.shutdownNow();
@@ -650,9 +650,9 @@ public class ConcurrentPoolLifecycleTest {
 
     @Test
     public void testGracefulShutdownFailsWaitersWhenReturnedMemberInvalid() throws Exception {
-        TrackingFactory base = new TrackingFactory();
+        TrackingSource base = new TrackingSource();
         AtomicBoolean rejectBeforeRelease = new AtomicBoolean(false);
-        PoolMemberFactory<TrackedMember> factory = new PoolMemberFactory<TrackedMember>() {
+        PoolMemberSource<TrackedMember> source = new PoolMemberSource<TrackedMember>() {
             @Override
             public TrackedMember acquire() throws Exception {
                 return base.acquire();
@@ -671,12 +671,12 @@ public class ConcurrentPoolLifecycleTest {
         PoolConfig config = PoolConfig.builder()
                 .corePoolSize(1)
                 .maximumPoolSize(1)
-                .memberCreationPolicy(MemberCreationPolicy.QUEUE_FIRST)
+                .memberAcquirePolicy(MemberAcquirePolicy.QUEUE_FIRST)
                 .waitQueueCapacity(2)
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, source);
         TrackedMember m = pool.acquire();
         rejectBeforeRelease.set(true);
         AtomicReference<TrackedMember> wMember = new AtomicReference<>();
@@ -704,15 +704,15 @@ public class ConcurrentPoolLifecycleTest {
             Assert.assertTrue("等待者应收到 PoolShutdownException",
                     wError.get() instanceof PoolShutdownException);
             Assert.assertTrue(pool.awaitTermination(2000, TimeUnit.MILLISECONDS));
-            Assert.assertTrue("失效成员应被销毁", m.isDestroyed());
+            Assert.assertTrue("失效成员应被释放", m.isReleased());
             PoolStats stats = pool.stats();
-            Assert.assertEquals(1, stats.getCreatedCount());
-            Assert.assertEquals(1, stats.getDestroyedCount());
+            Assert.assertEquals(1, stats.getAcquiredCount());
+            Assert.assertEquals(1, stats.getReleasedCount());
             Assert.assertEquals(0, stats.getPoolSize());
             Assert.assertEquals(0, stats.getActiveCount());
             Assert.assertEquals(0, stats.getIdleCount());
             Assert.assertEquals(0, stats.getWaitQueueSize());
-            Assert.assertEquals(base.createdIds, base.destroyedIds);
+            Assert.assertEquals(base.acquiredIds, base.releasedIds);
         } finally {
             if (!released) {
                 try {
@@ -737,9 +737,9 @@ public class ConcurrentPoolLifecycleTest {
 
     @Test
     public void testGracefulShutdownFailsRemainingWaitersAfterHandoffRejected() throws Exception {
-        TrackingFactory base = new TrackingFactory();
+        TrackingSource base = new TrackingSource();
         AtomicBoolean rejectBeforeAcquire = new AtomicBoolean(false);
-        PoolMemberFactory<TrackedMember> factory = new PoolMemberFactory<TrackedMember>() {
+        PoolMemberSource<TrackedMember> source = new PoolMemberSource<TrackedMember>() {
             @Override
             public TrackedMember acquire() throws Exception {
                 return base.acquire();
@@ -758,12 +758,12 @@ public class ConcurrentPoolLifecycleTest {
         PoolConfig config = PoolConfig.builder()
                 .corePoolSize(1)
                 .maximumPoolSize(1)
-                .memberCreationPolicy(MemberCreationPolicy.QUEUE_FIRST)
+                .memberAcquirePolicy(MemberAcquirePolicy.QUEUE_FIRST)
                 .waitQueueCapacity(2)
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, source);
         TrackedMember m = pool.acquire();
         rejectBeforeAcquire.set(true);
         AtomicReference<TrackedMember> w1Member = new AtomicReference<>();
@@ -811,13 +811,13 @@ public class ConcurrentPoolLifecycleTest {
                     w2Error.get() instanceof PoolShutdownException);
             Assert.assertTrue(pool.awaitTermination(2000, TimeUnit.MILLISECONDS));
             PoolStats stats = pool.stats();
-            Assert.assertEquals(1, stats.getCreatedCount());
-            Assert.assertEquals(1, stats.getDestroyedCount());
+            Assert.assertEquals(1, stats.getAcquiredCount());
+            Assert.assertEquals(1, stats.getReleasedCount());
             Assert.assertEquals(0, stats.getPoolSize());
             Assert.assertEquals(0, stats.getActiveCount());
             Assert.assertEquals(0, stats.getIdleCount());
             Assert.assertEquals(0, stats.getWaitQueueSize());
-            Assert.assertEquals(base.createdIds, base.destroyedIds);
+            Assert.assertEquals(base.acquiredIds, base.releasedIds);
         } finally {
             if (!released) {
                 try {
@@ -850,18 +850,18 @@ public class ConcurrentPoolLifecycleTest {
     }
 
     @Test
-    public void testPrestartCreateFailureGrantsWaiter() throws Exception {
-        TrackingFactory base = new TrackingFactory();
-        AtomicBoolean firstCreateStarted = new AtomicBoolean(false);
-        CountDownLatch createEntered = new CountDownLatch(1);
-        CountDownLatch releaseCreate = new CountDownLatch(1);
-        PoolMemberFactory<TrackedMember> factory = new PoolMemberFactory<TrackedMember>() {
+    public void testPrestartAcquireFailureGrantsWaiter() throws Exception {
+        TrackingSource base = new TrackingSource();
+        AtomicBoolean firstAcquireStarted = new AtomicBoolean(false);
+        CountDownLatch acquireEntered = new CountDownLatch(1);
+        CountDownLatch releaseAcquire = new CountDownLatch(1);
+        PoolMemberSource<TrackedMember> source = new PoolMemberSource<TrackedMember>() {
             @Override
             public TrackedMember acquire() throws Exception {
-                if (firstCreateStarted.compareAndSet(false, true)) {
-                    createEntered.countDown();
-                    releaseCreate.await();
-                    throw new IOException("first create failed");
+                if (firstAcquireStarted.compareAndSet(false, true)) {
+                    acquireEntered.countDown();
+                    releaseAcquire.await();
+                    throw new IOException("first acquire failed");
                 }
                 return base.acquire();
             }
@@ -874,12 +874,12 @@ public class ConcurrentPoolLifecycleTest {
         PoolConfig config = PoolConfig.builder()
                 .corePoolSize(1)
                 .maximumPoolSize(1)
-                .memberCreationPolicy(MemberCreationPolicy.QUEUE_FIRST)
+                .memberAcquirePolicy(MemberAcquirePolicy.QUEUE_FIRST)
                 .waitQueueCapacity(2)
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, source);
         AtomicBoolean prestartResult = new AtomicBoolean(false);
         AtomicReference<Throwable> prestartError = new AtomicReference<>();
         CountDownLatch prestartDone = new CountDownLatch(1);
@@ -907,34 +907,34 @@ public class ConcurrentPoolLifecycleTest {
         prestartThread.start();
         boolean released = false;
         try {
-            Assert.assertTrue("首次 create 应已进入阻塞", createEntered.await(1000, TimeUnit.MILLISECONDS));
-            waitUntil(() -> pool.stats().getPendingCreateCount() == 1, 1000, "pendingCreate 应为 1");
+            Assert.assertTrue("首次 acquire 应已进入阻塞", acquireEntered.await(1000, TimeUnit.MILLISECONDS));
+            waitUntil(() -> pool.stats().getPendingAcquireCount() == 1, 1000, "pendingAcquire 应为 1");
             waiter.start();
             waitUntil(() -> pool.stats().getWaitQueueSize() == 1, 1000, "等待者应进入队列");
 
-            releaseCreate.countDown();
+            releaseAcquire.countDown();
             Assert.assertTrue("prestart 线程应尽快结束", prestartDone.await(1000, TimeUnit.MILLISECONDS));
             Assert.assertTrue("prestart 失败应抛 PoolException", prestartError.get() instanceof PoolException);
             Assert.assertTrue("PoolException 应包装 IOException",
                     prestartError.get().getCause() instanceof IOException);
             Assert.assertFalse(prestartResult.get());
 
-            Assert.assertTrue("等待者应被授权创建并成功返回", wDone.await(1000, TimeUnit.MILLISECONDS));
+            Assert.assertTrue("等待者应被授权获取并成功返回", wDone.await(1000, TimeUnit.MILLISECONDS));
             Assert.assertNull("等待者不应异常", wError.get());
-            Assert.assertNotNull("等待者应拿到第二次创建的成员", wMember.get());
+            Assert.assertNotNull("等待者应拿到第二次获取的成员", wMember.get());
             PoolStats stats = pool.stats();
-            Assert.assertEquals(1, stats.getCreatedCount());
+            Assert.assertEquals(1, stats.getAcquiredCount());
             Assert.assertEquals(1, stats.getActiveCount());
             Assert.assertEquals(0, stats.getIdleCount());
             Assert.assertEquals(0, stats.getWaitQueueSize());
-            Assert.assertEquals(0, stats.getPendingCreateCount());
+            Assert.assertEquals(0, stats.getPendingAcquireCount());
 
             pool.release(wMember.get());
             released = true;
             Assert.assertEquals(1, pool.stats().getIdleCount());
             Assert.assertEquals(0, pool.stats().getActiveCount());
         } finally {
-            releaseCreate.countDown();
+            releaseAcquire.countDown();
             if (!released) {
                 TrackedMember wm = wMember.get();
                 if (wm != null) {
@@ -950,15 +950,15 @@ public class ConcurrentPoolLifecycleTest {
             pool.shutdownNow();
             pool.awaitTermination(2000, TimeUnit.MILLISECONDS);
         }
-        Assert.assertEquals(base.createCount.get(), base.destroyCount.get());
-        Assert.assertEquals(base.createdIds, base.destroyedIds);
+        Assert.assertEquals(base.acquireCount.get(), base.releaseCount.get());
+        Assert.assertEquals(base.acquiredIds, base.releasedIds);
     }
 
     @Test
     public void testAwaitTerminationTimeoutTrueAndInterrupt() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
-                config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), factory);
+                config(1, 1, MemberAcquirePolicy.QUEUE_FIRST, 0, 0, 1000, false), source);
         TrackedMember held = pool.acquire();
         try {
             pool.shutdown();
@@ -994,9 +994,9 @@ public class ConcurrentPoolLifecycleTest {
 
     @Test
     public void testRepeatedShutdownIdempotentAndClose() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
-                config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), factory);
+                config(1, 1, MemberAcquirePolicy.QUEUE_FIRST, 0, 0, 1000, false), source);
         TrackedMember m = pool.acquire();
         pool.release(m);
         pool.shutdown();
@@ -1005,32 +1005,32 @@ public class ConcurrentPoolLifecycleTest {
         pool.shutdownNow();
         pool.shutdown();
         Assert.assertTrue(pool.isTerminated());
-        Assert.assertEquals(pool.stats().getCreatedCount(), pool.stats().getDestroyedCount());
-        Assert.assertEquals(factory.createdIds, factory.destroyedIds);
+        Assert.assertEquals(pool.stats().getAcquiredCount(), pool.stats().getReleasedCount());
+        Assert.assertEquals(source.acquiredIds, source.releasedIds);
 
-        TrackingFactory closeFactory = new TrackingFactory();
+        TrackingSource closeSource = new TrackingSource();
         try (Pool<TrackedMember> closePool = new ConcurrentPool<>(
-                config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), closeFactory)) {
+                config(1, 1, MemberAcquirePolicy.QUEUE_FIRST, 0, 0, 1000, false), closeSource)) {
             TrackedMember cm = closePool.acquire();
             closePool.release(cm);
         }
         // try-with-resources 退出后 close() 应完成关闭
-        Assert.assertEquals(closeFactory.createCount.get(), closeFactory.destroyCount.get());
+        Assert.assertEquals(closeSource.acquireCount.get(), closeSource.releaseCount.get());
     }
 
     @Test
-    public void testDestroyExceptionStillTerminatesAndCounts() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
-        factory.failDestroy = true;
+    public void testReleaseExceptionStillTerminatesAndCounts() throws Exception {
+        TrackingSource source = new TrackingSource();
+        source.failRelease = true;
         try (Pool<TrackedMember> pool = new ConcurrentPool<>(
-                config(1, 1, MemberCreationPolicy.QUEUE_FIRST, 0, 0, 1000, false), factory)) {
+                config(1, 1, MemberAcquirePolicy.QUEUE_FIRST, 0, 0, 1000, false), source)) {
             TrackedMember m = pool.acquire();
             pool.release(m);
             pool.shutdown();
-            Assert.assertTrue("destroy 抛异常不应阻止终止", pool.awaitTermination(1500, TimeUnit.MILLISECONDS));
+            Assert.assertTrue("release 抛异常不应阻止终止", pool.awaitTermination(1500, TimeUnit.MILLISECONDS));
             Assert.assertTrue(pool.isTerminated());
-            Assert.assertEquals("销毁次数应守恒", pool.stats().getCreatedCount(), pool.stats().getDestroyedCount());
-            Assert.assertEquals(factory.createdIds, factory.destroyedIds);
+            Assert.assertEquals("释放次数应守恒", pool.stats().getAcquiredCount(), pool.stats().getReleasedCount());
+            Assert.assertEquals(source.acquiredIds, source.releasedIds);
         }
     }
 
@@ -1038,20 +1038,20 @@ public class ConcurrentPoolLifecycleTest {
 
     @Test
     public void testLazyFixedPoolPreset() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         Set<Long> before = maintenanceThreadIds();
-        try (Pool<TrackedMember> pool = Pools.newLazyFixedPool(2, factory)) {
-            Assert.assertEquals("延迟固定池应懒创建", 0, factory.createCount.get());
+        try (Pool<TrackedMember> pool = Pools.newLazyFixedPool(2, source)) {
+            Assert.assertEquals("延迟固定池应懒获取", 0, source.acquireCount.get());
             Assert.assertEquals(0, pool.stats().getPoolSize());
 
             TrackedMember m1 = pool.acquire();
-            Assert.assertEquals(1, factory.createCount.get());
+            Assert.assertEquals(1, source.acquireCount.get());
             pool.release(m1);
             TrackedMember reused = pool.acquire();
             Assert.assertSame("延迟固定池应复用 idle 成员", m1, reused);
 
             TrackedMember m2 = pool.acquire();
-            Assert.assertEquals(2, factory.createCount.get());
+            Assert.assertEquals(2, source.acquireCount.get());
             Assert.assertNull("延迟固定池不得超过并发上限", pool.tryAcquire(40, TimeUnit.MILLISECONDS));
             pool.release(reused);
             pool.release(m2);
@@ -1061,11 +1061,11 @@ public class ConcurrentPoolLifecycleTest {
 
     @Test
     public void testFixedPoolPreset() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         Set<Long> before = maintenanceThreadIds();
-        try (Pool<TrackedMember> pool = Pools.newFixedPool(3, factory)) {
-            waitUntil(() -> pool.stats().getPoolSize() == 3 && factory.createCount.get() == 3,
-                    1000, "fixed 池应预创建全部成员");
+        try (Pool<TrackedMember> pool = Pools.newFixedPool(3, source)) {
+            waitUntil(() -> pool.stats().getPoolSize() == 3 && source.acquireCount.get() == 3,
+                    1000, "fixed 池应预获取全部成员");
 
             TrackedMember m1 = pool.acquire();
             TrackedMember m2 = pool.acquire();
@@ -1074,47 +1074,47 @@ public class ConcurrentPoolLifecycleTest {
             pool.release(m1);
             pool.release(m2);
             pool.release(m3);
-            Assert.assertEquals("fixed 池应复用预创建成员", 3, factory.createCount.get());
+            Assert.assertEquals("fixed 池应复用预获取成员", 3, source.acquireCount.get());
             Assert.assertNull("fixed 预设不应启动维护线程", findNewMaintenanceThread(before));
         }
-        Assert.assertEquals(3, factory.destroyCount.get());
+        Assert.assertEquals(3, source.releaseCount.get());
     }
 
     @Test
     public void testPrestartCoreMembers() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         PoolConfig config = PoolConfig.builder()
                 .corePoolSize(2)
                 .maximumPoolSize(4)
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory)) {
-            Assert.assertEquals(0, pool.stats().getCreatedCount());
+        try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, source)) {
+            Assert.assertEquals(0, pool.stats().getAcquiredCount());
             Assert.assertTrue(pool.prestartCoreMember());
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
             pool.prestartAllCoreMembers();
-            Assert.assertEquals(2, pool.stats().getCreatedCount());
+            Assert.assertEquals(2, pool.stats().getAcquiredCount());
             Assert.assertEquals(2, pool.stats().getIdleCount());
 
             TrackedMember m1 = pool.acquire();
             TrackedMember m2 = pool.acquire();
-            Assert.assertEquals("预启动成员应直接被借用", 2, pool.stats().getCreatedCount());
+            Assert.assertEquals("预启动成员应直接被借用", 2, pool.stats().getAcquiredCount());
             pool.release(m1);
             pool.release(m2);
         }
     }
 
     @Test
-    public void testPrestartCreateHandsOffToQueuedWaiter() throws Exception {
-        TrackingFactory base = new TrackingFactory();
-        AtomicBoolean firstCreateStarted = new AtomicBoolean(false);
-        CountDownLatch firstCreateRelease = new CountDownLatch(1);
-        PoolMemberFactory<TrackedMember> blockingFactory = new PoolMemberFactory<TrackedMember>() {
+    public void testPrestartAcquireHandsOffToQueuedWaiter() throws Exception {
+        TrackingSource base = new TrackingSource();
+        AtomicBoolean firstAcquireStarted = new AtomicBoolean(false);
+        CountDownLatch firstAcquireRelease = new CountDownLatch(1);
+        PoolMemberSource<TrackedMember> blockingSource = new PoolMemberSource<TrackedMember>() {
             @Override
             public TrackedMember acquire() throws Exception {
-                if (firstCreateStarted.compareAndSet(false, true)) {
-                    firstCreateRelease.await();
+                if (firstAcquireStarted.compareAndSet(false, true)) {
+                    firstAcquireRelease.await();
                 }
                 return base.acquire();
             }
@@ -1127,12 +1127,12 @@ public class ConcurrentPoolLifecycleTest {
         PoolConfig config = PoolConfig.builder()
                 .corePoolSize(1)
                 .maximumPoolSize(1)
-                .memberCreationPolicy(MemberCreationPolicy.QUEUE_FIRST)
+                .memberAcquirePolicy(MemberAcquirePolicy.QUEUE_FIRST)
                 .waitQueueCapacity(2)
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, blockingFactory);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, blockingSource);
         AtomicBoolean prestartResult = new AtomicBoolean(false);
         AtomicReference<Throwable> prestartError = new AtomicReference<>();
         CountDownLatch prestartDone = new CountDownLatch(1);
@@ -1161,13 +1161,13 @@ public class ConcurrentPoolLifecycleTest {
         prestartThread.start();
         boolean released = false;
         try {
-            waitUntil(() -> firstCreateStarted.get() && pool.stats().getPendingCreateCount() == 1,
-                    1000, "prestart 的首次 create 应已阻塞并计入 pendingCreate");
+            waitUntil(() -> firstAcquireStarted.get() && pool.stats().getPendingAcquireCount() == 1,
+                    1000, "prestart 的首次 acquire 应已阻塞并计入 pendingAcquire");
             waiterThread.start();
             waitUntil(() -> pool.stats().getWaitQueueSize() == 1, 1000,
-                    "acquire 应在 prestart 创建期间进入等待队列");
+                    "acquire 应在 prestart 获取期间进入等待队列");
 
-            firstCreateRelease.countDown();
+            firstAcquireRelease.countDown();
             Assert.assertTrue("prestart 线程应完成", prestartDone.await(1000, TimeUnit.MILLISECONDS));
             Assert.assertTrue("等待者应快速获得交接成员", waiterDone.await(1000, TimeUnit.MILLISECONDS));
             Assert.assertNull("prestart 不应异常", prestartError.get());
@@ -1176,18 +1176,18 @@ public class ConcurrentPoolLifecycleTest {
             Assert.assertNotNull(waiterMember.get());
 
             PoolStats stats = pool.stats();
-            Assert.assertEquals(1, stats.getCreatedCount());
+            Assert.assertEquals(1, stats.getAcquiredCount());
             Assert.assertEquals(1, stats.getActiveCount());
             Assert.assertEquals(0, stats.getIdleCount());
             Assert.assertEquals(0, stats.getWaitQueueSize());
-            Assert.assertEquals(0, stats.getPendingCreateCount());
+            Assert.assertEquals(0, stats.getPendingAcquireCount());
 
             pool.release(waiterMember.get());
             released = true;
             Assert.assertEquals(1, pool.stats().getIdleCount());
             Assert.assertEquals(0, pool.stats().getActiveCount());
         } finally {
-            firstCreateRelease.countDown();
+            firstAcquireRelease.countDown();
             if (!released) {
                 TrackedMember m = waiterMember.get();
                 if (m != null) {
@@ -1203,22 +1203,22 @@ public class ConcurrentPoolLifecycleTest {
             pool.shutdownNow();
             pool.awaitTermination(2000, TimeUnit.MILLISECONDS);
         }
-        Assert.assertEquals(base.createCount.get(), base.destroyCount.get());
-        Assert.assertEquals(base.createdIds, base.destroyedIds);
+        Assert.assertEquals(base.acquireCount.get(), base.releaseCount.get());
+        Assert.assertEquals(base.acquiredIds, base.releasedIds);
     }
 
     @Test
     public void testBoundedWaitQueueRejects() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         PoolConfig config = PoolConfig.builder()
                 .corePoolSize(1)
                 .maximumPoolSize(1)
-                .memberCreationPolicy(MemberCreationPolicy.QUEUE_FIRST)
+                .memberAcquirePolicy(MemberAcquirePolicy.QUEUE_FIRST)
                 .waitQueueCapacity(1)
                 .keepAlive(0, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(1000, TimeUnit.MILLISECONDS)
                 .build();
-        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, factory);
+        ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(config, source);
         TrackedMember held = pool.acquire();
         AtomicReference<TrackedMember> waiterMember = new AtomicReference<>();
         AtomicReference<Throwable> waiterError = new AtomicReference<>();
@@ -1252,13 +1252,13 @@ public class ConcurrentPoolLifecycleTest {
 
     // ==================== 辅助方法 ====================
 
-    private static PoolConfig config(int core, int max, MemberCreationPolicy policy,
+    private static PoolConfig config(int core, int max, MemberAcquirePolicy policy,
                                      long keepAliveMs, long maxLifetimeMs, long maintenanceMs,
                                      boolean allowCoreTimeout) {
         return PoolConfig.builder()
                 .corePoolSize(core)
                 .maximumPoolSize(max)
-                .memberCreationPolicy(policy)
+                .memberAcquirePolicy(policy)
                 .keepAlive(keepAliveMs, TimeUnit.MILLISECONDS)
                 .maxLifetime(maxLifetimeMs, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(maintenanceMs, TimeUnit.MILLISECONDS)
@@ -1304,10 +1304,10 @@ public class ConcurrentPoolLifecycleTest {
         Assert.assertTrue(s.getActiveCount() >= 0);
         Assert.assertTrue(s.getIdleCount() >= 0);
         Assert.assertTrue(s.getWaitQueueSize() >= 0);
-        Assert.assertTrue(s.getPendingCreateCount() >= 0);
+        Assert.assertTrue(s.getPendingAcquireCount() >= 0);
         Assert.assertTrue(s.getLargestPoolSize() >= 0);
-        Assert.assertTrue(s.getCreatedCount() >= 0);
-        Assert.assertTrue(s.getDestroyedCount() >= 0);
+        Assert.assertTrue(s.getAcquiredCount() >= 0);
+        Assert.assertTrue(s.getReleasedCount() >= 0);
     }
 
     private static void waitUntil(BooleanSupplier condition, long timeoutMs, String message) {
@@ -1346,7 +1346,7 @@ public class ConcurrentPoolLifecycleTest {
 
     private static final class TrackedMember {
         private final int id;
-        private final AtomicBoolean destroyed = new AtomicBoolean(false);
+        private final AtomicBoolean released = new AtomicBoolean(false);
 
         private TrackedMember(int id) {
             this.id = id;
@@ -1356,35 +1356,35 @@ public class ConcurrentPoolLifecycleTest {
             return id;
         }
 
-        private boolean isDestroyed() {
-            return destroyed.get();
+        private boolean isReleased() {
+            return released.get();
         }
     }
 
-    private static class TrackingFactory implements PoolMemberFactory<TrackedMember> {
+    private static class TrackingSource implements PoolMemberSource<TrackedMember> {
         private final AtomicInteger idSeq = new AtomicInteger();
-        private final AtomicInteger createCount = new AtomicInteger();
-        private final AtomicInteger destroyCount = new AtomicInteger();
-        private final Set<Integer> createdIds = Collections.newSetFromMap(new ConcurrentHashMap<Integer, Boolean>());
-        private final Set<Integer> destroyedIds = Collections.newSetFromMap(new ConcurrentHashMap<Integer, Boolean>());
-        private volatile boolean failDestroy = false;
+        private final AtomicInteger acquireCount = new AtomicInteger();
+        private final AtomicInteger releaseCount = new AtomicInteger();
+        private final Set<Integer> acquiredIds = Collections.newSetFromMap(new ConcurrentHashMap<Integer, Boolean>());
+        private final Set<Integer> releasedIds = Collections.newSetFromMap(new ConcurrentHashMap<Integer, Boolean>());
+        private volatile boolean failRelease = false;
 
         @Override
         public TrackedMember acquire() throws Exception {
             TrackedMember member = new TrackedMember(idSeq.incrementAndGet());
-            createCount.incrementAndGet();
-            createdIds.add(member.getId());
+            acquireCount.incrementAndGet();
+            acquiredIds.add(member.getId());
             return member;
         }
 
         @Override
         public void release(TrackedMember member) throws Exception {
-            member.destroyed.set(true);
-            if (destroyedIds.add(member.getId())) {
-                destroyCount.incrementAndGet();
+            member.released.set(true);
+            if (releasedIds.add(member.getId())) {
+                releaseCount.incrementAndGet();
             }
-            if (failDestroy) {
-                throw new RuntimeException("destroy failed: " + member.getId());
+            if (failRelease) {
+                throw new RuntimeException("release failed: " + member.getId());
             }
         }
     }

@@ -1,7 +1,7 @@
 package com.tingfeng.util.java.base.pool;
 
 /**
- * 池成员获取与释放工厂。
+ * 池成员资源来源。
  *
  * <p>池只关心成员资源的获取与释放，不关心资源是新建、复用还是来自底层资源池；
  * 是否创建、如何创建、如何回收均由实现方自行决定。实现类必须提供
@@ -24,7 +24,7 @@ package com.tingfeng.util.java.base.pool;
  * @param <T> 池成员类型
  * @author huitoukest
  */
-public interface PoolMemberFactory<T> {
+public interface PoolMemberSource<T> {
 
     /**
      * 获取一个成员资源。

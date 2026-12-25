@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit;
  * <p>默认规则对齐 JDK 线程池约定：</p>
  * <ul>
  *     <li>{@code corePoolSize} 与 {@code maximumPoolSize} 必须显式配置；</li>
- *     <li>默认创建策略为 {@link MemberCreationPolicy#QUEUE_FIRST}；</li>
+ *     <li>默认获取策略为 {@link MemberAcquirePolicy#QUEUE_FIRST}；</li>
  *     <li>等待队列容量默认无界；</li>
  *     <li>{@code keepAlive} 默认 60 秒，仅作用于超出核心成员数的空闲成员；</li>
  *     <li>默认不淘汰核心成员（{@code allowCoreMemberTimeout=false}）；</li>
@@ -30,7 +30,7 @@ public final class PoolConfig {
 
     private final int corePoolSize;
     private final int maximumPoolSize;
-    private final MemberCreationPolicy memberCreationPolicy;
+    private final MemberAcquirePolicy memberAcquirePolicy;
     private final int waitQueueCapacity;
     private final long acquireTimeoutNanos;
     private final long keepAliveNanos;
@@ -41,7 +41,7 @@ public final class PoolConfig {
     private PoolConfig(Builder builder) {
         this.corePoolSize = builder.corePoolSize;
         this.maximumPoolSize = builder.maximumPoolSize;
-        this.memberCreationPolicy = builder.memberCreationPolicy;
+        this.memberAcquirePolicy = builder.memberAcquirePolicy;
         this.waitQueueCapacity = builder.waitQueueCapacity;
         this.acquireTimeoutNanos = builder.acquireTimeoutNanos;
         this.keepAliveNanos = builder.keepAliveNanos;
@@ -96,8 +96,8 @@ public final class PoolConfig {
         return maximumPoolSize;
     }
 
-    public MemberCreationPolicy getMemberCreationPolicy() {
-        return memberCreationPolicy;
+    public MemberAcquirePolicy getMemberAcquirePolicy() {
+        return memberAcquirePolicy;
     }
 
     public int getWaitQueueCapacity() {
@@ -147,7 +147,7 @@ public final class PoolConfig {
 
         private int corePoolSize = -1;
         private int maximumPoolSize = -1;
-        private MemberCreationPolicy memberCreationPolicy = MemberCreationPolicy.QUEUE_FIRST;
+        private MemberAcquirePolicy memberAcquirePolicy = MemberAcquirePolicy.QUEUE_FIRST;
         private int waitQueueCapacity = Integer.MAX_VALUE;
         private long acquireTimeoutNanos = 0L;
         private long keepAliveNanos = TimeUnit.MILLISECONDS.toNanos(DEFAULT_KEEP_ALIVE_MILLIS);
@@ -175,9 +175,9 @@ public final class PoolConfig {
             return this;
         }
 
-        public Builder memberCreationPolicy(MemberCreationPolicy memberCreationPolicy) {
-            this.memberCreationPolicy =
-                    Objects.requireNonNull(memberCreationPolicy, "memberCreationPolicy");
+        public Builder memberAcquirePolicy(MemberAcquirePolicy memberAcquirePolicy) {
+            this.memberAcquirePolicy =
+                    Objects.requireNonNull(memberAcquirePolicy, "memberAcquirePolicy");
             return this;
         }
 

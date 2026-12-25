@@ -8,8 +8,8 @@ import java.util.function.Consumer;
  * 常用池预设工厂。对应 {@code java.util.concurrent.Executors} 的静态工厂风格。
  *
  * <p>固定容量池与延迟初始化固定容量池使用唯一的 {@link ConcurrentPool} 实现：
- * {@link #newFixedPool(int, PoolMemberFactory)} 在构造时预先获取全部成员；
- * {@link #newLazyFixedPool(int, PoolMemberFactory)} 在首次借用时才获取成员。</p>
+ * {@link #newFixedPool(int, PoolMemberSource)} 在构造时预先获取全部成员；
+ * {@link #newLazyFixedPool(int, PoolMemberSource)} 在首次借用时才获取成员。</p>
  *
  * @author huitoukest
  */
@@ -22,14 +22,14 @@ public final class Pools {
      * 创建固定容量资源池预设：core == max，构造时预先获取全部核心成员。
      *
      * @param maxSize 固定成员数
-     * @param factory 成员工厂
+     * @param source 成员来源
      * @param <T>     成员类型
      * @return 资源池
      */
-    public static <T> Pool<T> newFixedPool(int maxSize, PoolMemberFactory<T> factory) {
-        Objects.requireNonNull(factory, "factory");
+    public static <T> Pool<T> newFixedPool(int maxSize, PoolMemberSource<T> source) {
+        Objects.requireNonNull(source, "source");
         PoolConfig config = fixedConfig(maxSize);
-        ConcurrentPool<T> pool = new ConcurrentPool<T>(config, factory);
+        ConcurrentPool<T> pool = new ConcurrentPool<T>(config, source);
         try {
             pool.prestartAllCoreMembers();
         } catch (Throwable t) {
@@ -46,20 +46,20 @@ public final class Pools {
     }
 
     /**
-     * 创建固定容量资源池预设（延迟获取）：core == max，首次借用时才从工厂获取成员。
+     * 创建固定容量资源池预设（延迟获取）：core == max，首次借用时才从来源获取成员。
      *
      * @param maxSize 固定成员数
-     * @param factory 成员工厂
+     * @param source 成员来源
      * @param <T>     成员类型
      * @return 资源池
      */
-    public static <T> Pool<T> newLazyFixedPool(int maxSize, PoolMemberFactory<T> factory) {
-        Objects.requireNonNull(factory, "factory");
-        return new ConcurrentPool<T>(fixedConfig(maxSize), factory);
+    public static <T> Pool<T> newLazyFixedPool(int maxSize, PoolMemberSource<T> source) {
+        Objects.requireNonNull(source, "source");
+        return new ConcurrentPool<T>(fixedConfig(maxSize), source);
     }
 
     /**
-     * 创建固定容量资源池预设（预先获取全部成员，成员工厂仅需提供获取逻辑）。
+     * 创建固定容量资源池预设（预先获取全部成员，成员来源仅需提供获取逻辑）。
      *
      * @param maxSize 固定成员数
      * @param acquire 获取成员的逻辑（可自行创建或从底层资源池获取）
@@ -67,7 +67,7 @@ public final class Pools {
      * @return 资源池
      */
     public static <T> Pool<T> newFixedPool(int maxSize, Callable<T> acquire) {
-        return newFixedPool(maxSize, factoryOf(acquire, null));
+        return newFixedPool(maxSize, sourceOf(acquire, null));
     }
 
     /**
@@ -80,11 +80,11 @@ public final class Pools {
      * @return 资源池
      */
     public static <T> Pool<T> newFixedPool(int maxSize, Callable<T> acquire, Consumer<T> reset) {
-        return newFixedPool(maxSize, factoryOf(acquire, reset));
+        return newFixedPool(maxSize, sourceOf(acquire, reset));
     }
 
     /**
-     * 创建固定容量资源池预设（延迟获取，成员工厂仅需提供获取逻辑）。
+     * 创建固定容量资源池预设（延迟获取，成员来源仅需提供获取逻辑）。
      *
      * @param maxSize 固定成员数
      * @param acquire 获取成员的逻辑（可自行创建或从底层资源池获取）
@@ -92,7 +92,7 @@ public final class Pools {
      * @return 资源池
      */
     public static <T> Pool<T> newLazyFixedPool(int maxSize, Callable<T> acquire) {
-        return newLazyFixedPool(maxSize, factoryOf(acquire, null));
+        return newLazyFixedPool(maxSize, sourceOf(acquire, null));
     }
 
     /**
@@ -105,7 +105,7 @@ public final class Pools {
      * @return 资源池
      */
     public static <T> Pool<T> newLazyFixedPool(int maxSize, Callable<T> acquire, Consumer<T> reset) {
-        return newLazyFixedPool(maxSize, factoryOf(acquire, reset));
+        return newLazyFixedPool(maxSize, sourceOf(acquire, reset));
     }
 
     private static PoolConfig fixedConfig(int maxSize) {
@@ -115,10 +115,10 @@ public final class Pools {
                 .build();
     }
 
-    private static <T> PoolMemberFactory<T> factoryOf(final Callable<T> acquire,
+    private static <T> PoolMemberSource<T> sourceOf(final Callable<T> acquire,
                                                       final Consumer<T> reset) {
         Objects.requireNonNull(acquire, "acquire");
-        return new PoolMemberFactory<T>() {
+        return new PoolMemberSource<T>() {
             @Override
             public T acquire() throws Exception {
                 return acquire.call();

@@ -22,8 +22,8 @@ public class PoolConfigTest {
                 .build();
     }
 
-    private static PoolMemberFactory<Object> simpleFactory() {
-        return new PoolMemberFactory<Object>() {
+    private static PoolMemberSource<Object> simpleSource() {
+        return new PoolMemberSource<Object>() {
             @Override
             public Object acquire() {
                 return new Object();
@@ -118,7 +118,7 @@ public class PoolConfigTest {
                 .corePoolSize(1).maximumPoolSize(2).maintenanceInterval(0, TimeUnit.MILLISECONDS).build());
 
         assertNullPointer(() -> PoolConfig.builder()
-                .corePoolSize(1).maximumPoolSize(2).memberCreationPolicy(null).build());
+                .corePoolSize(1).maximumPoolSize(2).memberAcquirePolicy(null).build());
         assertNullPointer(() -> PoolConfig.builder()
                 .corePoolSize(1).maximumPoolSize(2).acquireTimeout(1, null).build());
         assertNullPointer(() -> PoolConfig.builder()
@@ -132,7 +132,7 @@ public class PoolConfigTest {
     @Test
     public void testDefaultsMatchJdkThreadPoolExecutor() {
         PoolConfig config = PoolConfig.builder().corePoolSize(2).maximumPoolSize(4).build();
-        Assert.assertEquals(MemberCreationPolicy.QUEUE_FIRST, config.getMemberCreationPolicy());
+        Assert.assertEquals(MemberAcquirePolicy.QUEUE_FIRST, config.getMemberAcquirePolicy());
         Assert.assertEquals(Integer.MAX_VALUE, config.getWaitQueueCapacity());
         Assert.assertEquals(0L, config.getAcquireTimeoutMillis());
         Assert.assertEquals(60000L, config.getKeepAliveMillis());
@@ -148,7 +148,7 @@ public class PoolConfigTest {
         PoolConfig config = PoolConfig.builder()
                 .corePoolSize(1)
                 .maximumPoolSize(10)
-                .memberCreationPolicy(MemberCreationPolicy.MAX_MEMBER_FIRST)
+                .memberAcquirePolicy(MemberAcquirePolicy.MAX_MEMBER_FIRST)
                 .waitQueueCapacity(7)
                 .acquireTimeout(1500, TimeUnit.MILLISECONDS)
                 .keepAlive(2, TimeUnit.SECONDS)
@@ -159,7 +159,7 @@ public class PoolConfigTest {
 
         Assert.assertEquals(1, config.getCorePoolSize());
         Assert.assertEquals(10, config.getMaximumPoolSize());
-        Assert.assertEquals(MemberCreationPolicy.MAX_MEMBER_FIRST, config.getMemberCreationPolicy());
+        Assert.assertEquals(MemberAcquirePolicy.MAX_MEMBER_FIRST, config.getMemberAcquirePolicy());
         Assert.assertEquals(7, config.getWaitQueueCapacity());
         Assert.assertEquals(1500L, config.getAcquireTimeoutMillis());
         Assert.assertEquals(2000L, config.getKeepAliveMillis());
@@ -177,16 +177,16 @@ public class PoolConfigTest {
         Assert.assertEquals(3, second.getCorePoolSize());
         Assert.assertEquals(6, second.getMaximumPoolSize());
 
-        ConcurrentPool<Object> pool = new ConcurrentPool<>(first, simpleFactory());
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(first, simpleSource());
         try {
             PoolStats before = pool.stats();
             Object member = pool.acquire();
             pool.release(member);
             PoolStats after = pool.stats();
 
-            Assert.assertEquals(0, before.getCreatedCount());
+            Assert.assertEquals(0, before.getAcquiredCount());
             Assert.assertEquals(0, before.getIdleCount());
-            Assert.assertEquals(1, after.getCreatedCount());
+            Assert.assertEquals(1, after.getAcquiredCount());
             Assert.assertEquals(1, after.getIdleCount());
             Assert.assertEquals(1, first.getCorePoolSize());
             Assert.assertEquals(2, first.getMaximumPoolSize());
@@ -199,7 +199,7 @@ public class PoolConfigTest {
     @Test
     public void testLazyFixedPoolIsLazyAndHasNoMaintenanceThread() throws Exception {
         Assert.assertTrue("测试开始前不应有残留维护线程", awaitNoMaintenanceThread(1000));
-        Pool<Object> pool = Pools.newLazyFixedPool(3, simpleFactory());
+        Pool<Object> pool = Pools.newLazyFixedPool(3, simpleSource());
         try {
             PoolStats stats = pool.stats();
             Assert.assertEquals(3, stats.getCorePoolSize());
@@ -207,19 +207,19 @@ public class PoolConfigTest {
             Assert.assertEquals(0, stats.getPoolSize());
             Assert.assertEquals(0, stats.getActiveCount());
             Assert.assertEquals(0, stats.getIdleCount());
-            Assert.assertEquals(0, stats.getCreatedCount());
-            Assert.assertEquals(0, stats.getDestroyedCount());
+            Assert.assertEquals(0, stats.getAcquiredCount());
+            Assert.assertEquals(0, stats.getReleasedCount());
             Assert.assertFalse("延迟固定池不应启动维护线程", awaitCondition(() -> !maintenanceThreads().isEmpty(), 100));
 
             Object member = pool.acquire();
             Assert.assertNotNull(member);
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
             Assert.assertEquals(1, pool.stats().getActiveCount());
             pool.release(member);
 
             PoolStats after = pool.stats();
-            Assert.assertEquals(1, after.getCreatedCount());
-            Assert.assertEquals(0, after.getDestroyedCount());
+            Assert.assertEquals(1, after.getAcquiredCount());
+            Assert.assertEquals(0, after.getReleasedCount());
             Assert.assertEquals(1, after.getIdleCount());
             Assert.assertEquals(0, after.getActiveCount());
             Assert.assertFalse(awaitCondition(() -> !maintenanceThreads().isEmpty(), 100));
@@ -230,9 +230,9 @@ public class PoolConfigTest {
     }
 
     @Test
-    public void testFixedPoolPrecreatesMembersAndHasNoMaintenanceThread() throws Exception {
+    public void testFixedPoolPreacquiresMembersAndHasNoMaintenanceThread() throws Exception {
         Assert.assertTrue("测试开始前不应有残留维护线程", awaitNoMaintenanceThread(1000));
-        Pool<Object> pool = Pools.newFixedPool(3, simpleFactory());
+        Pool<Object> pool = Pools.newFixedPool(3, simpleSource());
         try {
             PoolStats stats = pool.stats();
             Assert.assertEquals(3, stats.getCorePoolSize());
@@ -240,13 +240,13 @@ public class PoolConfigTest {
             Assert.assertEquals(3, stats.getPoolSize());
             Assert.assertEquals(3, stats.getIdleCount());
             Assert.assertEquals(0, stats.getActiveCount());
-            Assert.assertEquals(3, stats.getCreatedCount());
-            Assert.assertEquals(0, stats.getDestroyedCount());
+            Assert.assertEquals(3, stats.getAcquiredCount());
+            Assert.assertEquals(0, stats.getReleasedCount());
             Assert.assertFalse("固定池不应启动维护线程", awaitCondition(() -> !maintenanceThreads().isEmpty(), 100));
 
             Object member = pool.acquire();
             Assert.assertNotNull(member);
-            Assert.assertEquals(3, pool.stats().getCreatedCount());
+            Assert.assertEquals(3, pool.stats().getAcquiredCount());
             Assert.assertEquals(1, pool.stats().getActiveCount());
             Assert.assertEquals(2, pool.stats().getIdleCount());
             pool.release(member);
@@ -256,7 +256,7 @@ public class PoolConfigTest {
             pool.shutdownNow();
             Assert.assertTrue(pool.awaitTermination(2, TimeUnit.SECONDS));
         }
-        Assert.assertEquals(3, pool.stats().getDestroyedCount());
+        Assert.assertEquals(3, pool.stats().getReleasedCount());
         Assert.assertEquals(0, pool.stats().getPoolSize());
     }
 
@@ -268,7 +268,7 @@ public class PoolConfigTest {
                 .keepAlive(20, TimeUnit.MILLISECONDS)
                 .maintenanceInterval(20, TimeUnit.MILLISECONDS)
                 .allowCoreMemberTimeout(true)
-                .build(), simpleFactory());
+                .build(), simpleSource());
         try {
             Object member = pool.acquire();
             pool.release(member);
@@ -289,7 +289,7 @@ public class PoolConfigTest {
 
     @Test
     public void testPrestartCoreMemberAndAllCoreMembers() throws Exception {
-        ConcurrentPool<Object> pool = new ConcurrentPool<>(config(2, 4), simpleFactory());
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(config(2, 4), simpleSource());
         try {
             Assert.assertEquals(0, pool.stats().getPoolSize());
             Assert.assertTrue(pool.prestartCoreMember());
@@ -300,7 +300,7 @@ public class PoolConfigTest {
             PoolStats stats = pool.stats();
             Assert.assertEquals(2, stats.getPoolSize());
             Assert.assertEquals(2, stats.getIdleCount());
-            Assert.assertEquals(2, stats.getCreatedCount());
+            Assert.assertEquals(2, stats.getAcquiredCount());
             Assert.assertEquals(2, stats.getLargestPoolSize());
 
             Assert.assertFalse("核心已满时 prestartCoreMember 应返回 false", pool.prestartCoreMember());
@@ -315,7 +315,7 @@ public class PoolConfigTest {
 
     @Test
     public void testPrestartWithZeroCorePoolSize() throws Exception {
-        ConcurrentPool<Object> pool = new ConcurrentPool<>(config(0, 2), simpleFactory());
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(config(0, 2), simpleSource());
         try {
             Assert.assertFalse(pool.prestartCoreMember());
             Assert.assertEquals(0, pool.prestartAllCoreMembers());
@@ -328,12 +328,12 @@ public class PoolConfigTest {
 
     @Test
     public void testPrestartAllCoreMembersOnFreshPool() throws Exception {
-        ConcurrentPool<Object> pool = new ConcurrentPool<>(config(3, 5), simpleFactory());
+        ConcurrentPool<Object> pool = new ConcurrentPool<>(config(3, 5), simpleSource());
         try {
             Assert.assertEquals(3, pool.prestartAllCoreMembers());
             Assert.assertEquals(3, pool.stats().getPoolSize());
             Assert.assertEquals(3, pool.stats().getIdleCount());
-            Assert.assertEquals(3, pool.stats().getCreatedCount());
+            Assert.assertEquals(3, pool.stats().getAcquiredCount());
         } finally {
             pool.shutdownNow();
             Assert.assertTrue(pool.awaitTermination(2, TimeUnit.SECONDS));

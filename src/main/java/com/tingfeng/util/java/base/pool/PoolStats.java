@@ -13,24 +13,24 @@ public final class PoolStats {
     private final int activeCount;
     private final int idleCount;
     private final int waitQueueSize;
-    private final int pendingCreateCount;
+    private final int pendingAcquireCount;
     private final int largestPoolSize;
-    private final long createdCount;
-    private final long destroyedCount;
+    private final long acquiredCount;
+    private final long releasedCount;
 
     public PoolStats(int corePoolSize, int maximumPoolSize, int poolSize, int activeCount, int idleCount,
-                     int waitQueueSize, int pendingCreateCount, int largestPoolSize,
-                     long createdCount, long destroyedCount) {
+                     int waitQueueSize, int pendingAcquireCount, int largestPoolSize,
+                     long acquiredCount, long releasedCount) {
         this.corePoolSize = corePoolSize;
         this.maximumPoolSize = maximumPoolSize;
         this.poolSize = poolSize;
         this.activeCount = activeCount;
         this.idleCount = idleCount;
         this.waitQueueSize = waitQueueSize;
-        this.pendingCreateCount = pendingCreateCount;
+        this.pendingAcquireCount = pendingAcquireCount;
         this.largestPoolSize = largestPoolSize;
-        this.createdCount = createdCount;
-        this.destroyedCount = destroyedCount;
+        this.acquiredCount = acquiredCount;
+        this.releasedCount = releasedCount;
     }
 
     public int getCorePoolSize() {
@@ -57,20 +57,35 @@ public final class PoolStats {
         return waitQueueSize;
     }
 
-    public int getPendingCreateCount() {
-        return pendingCreateCount;
+    /**
+     * 正在进行中的成员获取数量（已向来源发出获取、尚未加入池）
+     *
+     * @return 进行中的获取数量
+     */
+    public int getPendingAcquireCount() {
+        return pendingAcquireCount;
     }
 
     public int getLargestPoolSize() {
         return largestPoolSize;
     }
 
-    public long getCreatedCount() {
-        return createdCount;
+    /**
+     * 从来源成功获取成员并加入池的累计次数
+     *
+     * @return 累计获取成员数
+     */
+    public long getAcquiredCount() {
+        return acquiredCount;
     }
 
-    public long getDestroyedCount() {
-        return destroyedCount;
+    /**
+     * 向来源释放成员的累计次数
+     *
+     * @return 累计释放成员数
+     */
+    public long getReleasedCount() {
+        return releasedCount;
     }
 
     @Override
@@ -81,9 +96,9 @@ public final class PoolStats {
                 + ", activeCount=" + activeCount
                 + ", idleCount=" + idleCount
                 + ", waitQueueSize=" + waitQueueSize
-                + ", pendingCreateCount=" + pendingCreateCount
+                + ", pendingAcquireCount=" + pendingAcquireCount
                 + ", largestPoolSize=" + largestPoolSize
-                + ", createdCount=" + createdCount
-                + ", destroyedCount=" + destroyedCount + '}';
+                + ", acquiredCount=" + acquiredCount
+                + ", releasedCount=" + releasedCount + '}';
     }
 }

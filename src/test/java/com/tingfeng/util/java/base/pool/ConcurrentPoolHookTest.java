@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * PoolMemberFactory 钩子与异常隔离测试
+ * PoolMemberSource 钩子与异常隔离测试
  */
 public class ConcurrentPoolHookTest {
 
@@ -31,7 +31,7 @@ public class ConcurrentPoolHookTest {
                 .build();
     }
 
-    private static class RecordingFactory implements PoolMemberFactory<Integer> {
+    private static class RecordingSource implements PoolMemberSource<Integer> {
         final AtomicInteger idGen = new AtomicInteger();
         final List<String> events = Collections.synchronizedList(new ArrayList<String>());
 
@@ -70,8 +70,8 @@ public class ConcurrentPoolHookTest {
         }
     }
 
-    private static void assertEvents(RecordingFactory factory, String... expected) {
-        List<String> actual = new ArrayList<>(factory.events);
+    private static void assertEvents(RecordingSource source, String... expected) {
+        List<String> actual = new ArrayList<>(source.events);
         Assert.assertEquals(actual.toString(), Arrays.asList(expected), actual);
     }
 
@@ -107,31 +107,31 @@ public class ConcurrentPoolHookTest {
     }
 
     @Test
-    public void testHookOrderForCreateReuseAndRelease() throws Exception {
-        RecordingFactory factory = new RecordingFactory();
-        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
+    public void testHookOrderForAcquireReuseAndRelease() throws Exception {
+        RecordingSource source = new RecordingSource();
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), source)) {
             Integer first = pool.acquire();
             Assert.assertEquals(Integer.valueOf(1), first);
-            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1");
+            assertEvents(source, "acquire:1", "beforeAcquire:1", "afterAcquire:1");
 
             pool.release(first);
-            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
+            assertEvents(source, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "afterRelease:1");
 
             Integer second = pool.acquire();
             Assert.assertSame(first, second);
-            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
+            assertEvents(source, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "afterRelease:1", "beforeAcquire:1", "afterAcquire:1");
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
-            Assert.assertEquals(0, pool.stats().getDestroyedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
+            Assert.assertEquals(0, pool.stats().getReleasedCount());
 
             pool.release(second);
         }
     }
 
     @Test
-    public void testFactoryWithOnlyCreateAndDestroyWorks() throws Exception {
-        PoolMemberFactory<Object> factory = new PoolMemberFactory<Object>() {
+    public void testSourceWithOnlyAcquireAndReleaseWorks() throws Exception {
+        PoolMemberSource<Object> source = new PoolMemberSource<Object>() {
             @Override
             public Object acquire() {
                 return new Object();
@@ -141,7 +141,7 @@ public class ConcurrentPoolHookTest {
             public void release(Object member) {
             }
         };
-        try (ConcurrentPool<Object> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Object> pool = new ConcurrentPool<>(config(1, 1, 0), source)) {
             Object member = pool.acquire();
             Assert.assertNotNull(member);
             pool.release(member);
@@ -150,34 +150,34 @@ public class ConcurrentPoolHookTest {
             final AtomicBoolean accepted = new AtomicBoolean();
             pool.accept(m -> accepted.set(m == member));
             Assert.assertTrue(accepted.get());
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
-            Assert.assertEquals(0, pool.stats().getDestroyedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
+            Assert.assertEquals(0, pool.stats().getReleasedCount());
         }
     }
 
     @Test
-    public void testBeforeAcquireFalseOnIdleDestroysAndCreatesNew() throws Exception {
+    public void testBeforeAcquireFalseOnIdleReleasesAndAcquiresNew() throws Exception {
         final AtomicInteger acquireChecks = new AtomicInteger();
-        RecordingFactory factory = new RecordingFactory() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public boolean beforeAcquire(Integer member) throws Exception {
                 super.beforeAcquire(member);
                 return acquireChecks.incrementAndGet() != 2;
             }
         };
-        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), source)) {
             Integer first = pool.acquire();
             pool.release(first);
 
             Integer second = pool.acquire();
             Assert.assertEquals(Integer.valueOf(2), second);
             Assert.assertNotSame(first, second);
-            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
+            assertEvents(source, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "afterRelease:1",
                     "beforeAcquire:1", "release:1", "acquire:2", "beforeAcquire:2", "afterAcquire:2");
             PoolStats stats = pool.stats();
-            Assert.assertEquals(2, stats.getCreatedCount());
-            Assert.assertEquals(1, stats.getDestroyedCount());
+            Assert.assertEquals(2, stats.getAcquiredCount());
+            Assert.assertEquals(1, stats.getReleasedCount());
             Assert.assertEquals(1, stats.getPoolSize());
             Assert.assertEquals(1, stats.getActiveCount());
             Assert.assertEquals(0, stats.getIdleCount());
@@ -186,9 +186,9 @@ public class ConcurrentPoolHookTest {
     }
 
     @Test
-    public void testBeforeAcquireThrowsOnIdleDestroysAndCreatesNew() throws Exception {
+    public void testBeforeAcquireThrowsOnIdleReleasesAndAcquiresNew() throws Exception {
         final AtomicInteger acquireChecks = new AtomicInteger();
-        RecordingFactory factory = new RecordingFactory() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public boolean beforeAcquire(Integer member) throws Exception {
                 super.beforeAcquire(member);
@@ -198,16 +198,16 @@ public class ConcurrentPoolHookTest {
                 return true;
             }
         };
-        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), source)) {
             Integer first = pool.acquire();
             pool.release(first);
 
             Integer second = pool.acquire();
             Assert.assertEquals(Integer.valueOf(2), second);
-            Assert.assertTrue(factory.events.contains("release:1"));
-            Assert.assertTrue(factory.events.indexOf("release:1") < factory.events.indexOf("acquire:2"));
-            Assert.assertEquals(2, pool.stats().getCreatedCount());
-            Assert.assertEquals(1, pool.stats().getDestroyedCount());
+            Assert.assertTrue(source.events.contains("release:1"));
+            Assert.assertTrue(source.events.indexOf("release:1") < source.events.indexOf("acquire:2"));
+            Assert.assertEquals(2, pool.stats().getAcquiredCount());
+            Assert.assertEquals(1, pool.stats().getReleasedCount());
             pool.release(second);
         }
     }
@@ -215,14 +215,14 @@ public class ConcurrentPoolHookTest {
     @Test
     public void testBeforeAcquireFalseOnNewDoesNotLoopForever() throws Exception {
         final AtomicBoolean reject = new AtomicBoolean(true);
-        RecordingFactory factory = new RecordingFactory() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public boolean beforeAcquire(Integer member) throws Exception {
                 super.beforeAcquire(member);
                 return !reject.get();
             }
         };
-        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), source)) {
             String outcome = TestUtils.runWithTimeout(() -> {
                 try {
                     pool.acquire();
@@ -232,14 +232,14 @@ public class ConcurrentPoolHookTest {
                 }
             }, 2000).getResult();
             Assert.assertEquals("PoolException", outcome);
-            assertEvents(factory, "acquire:1", "beforeAcquire:1", "release:1");
+            assertEvents(source, "acquire:1", "beforeAcquire:1", "release:1");
             PoolStats afterFailure = pool.stats();
-            Assert.assertEquals(1, afterFailure.getCreatedCount());
-            Assert.assertEquals(1, afterFailure.getDestroyedCount());
+            Assert.assertEquals(1, afterFailure.getAcquiredCount());
+            Assert.assertEquals(1, afterFailure.getReleasedCount());
             Assert.assertEquals(0, afterFailure.getPoolSize());
             Assert.assertEquals(0, afterFailure.getActiveCount());
             Assert.assertEquals(0, afterFailure.getIdleCount());
-            Assert.assertEquals(0, afterFailure.getPendingCreateCount());
+            Assert.assertEquals(0, afterFailure.getPendingAcquireCount());
 
             reject.set(false);
             Integer member = pool.acquire();
@@ -250,9 +250,9 @@ public class ConcurrentPoolHookTest {
     }
 
     @Test
-    public void testBeforeAcquireThrowsOnNewDestroysAndThrowsPoolException() throws Exception {
+    public void testBeforeAcquireThrowsOnNewReleasesAndThrowsPoolException() throws Exception {
         final AtomicBoolean reject = new AtomicBoolean(true);
-        RecordingFactory factory = new RecordingFactory() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public boolean beforeAcquire(Integer member) throws Exception {
                 super.beforeAcquire(member);
@@ -262,7 +262,7 @@ public class ConcurrentPoolHookTest {
                 return true;
             }
         };
-        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), source)) {
             AtomicReference<Throwable> caught = new AtomicReference<>();
             String outcome = TestUtils.runWithTimeout(() -> {
                 try {
@@ -275,9 +275,9 @@ public class ConcurrentPoolHookTest {
             }, 2000).getResult();
             Assert.assertEquals("thrown", outcome);
             Assert.assertTrue(caught.get() instanceof PoolException);
-            Assert.assertEquals("release:1", factory.events.get(factory.events.size() - 1));
+            Assert.assertEquals("release:1", source.events.get(source.events.size() - 1));
             Assert.assertEquals(0, pool.stats().getPoolSize());
-            Assert.assertEquals(1, pool.stats().getDestroyedCount());
+            Assert.assertEquals(1, pool.stats().getReleasedCount());
 
             reject.set(false);
             Integer member = pool.acquire();
@@ -287,36 +287,36 @@ public class ConcurrentPoolHookTest {
     }
 
     @Test
-    public void testBeforeReleaseFalseDestroysMemberInsteadOfReusing() throws Exception {
-        RecordingFactory factory = new RecordingFactory() {
+    public void testBeforeReleaseFalseReleasesMemberInsteadOfReusing() throws Exception {
+        RecordingSource source = new RecordingSource() {
             @Override
             public boolean beforeRelease(Integer member) throws Exception {
                 super.beforeRelease(member);
                 return member.intValue() != 1;
             }
         };
-        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), source)) {
             Integer first = pool.acquire();
             pool.release(first);
-            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
+            assertEvents(source, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "release:1", "afterRelease:1");
             PoolStats stats = pool.stats();
             Assert.assertEquals(0, stats.getPoolSize());
             Assert.assertEquals(0, stats.getIdleCount());
-            Assert.assertEquals(1, stats.getCreatedCount());
-            Assert.assertEquals(1, stats.getDestroyedCount());
+            Assert.assertEquals(1, stats.getAcquiredCount());
+            Assert.assertEquals(1, stats.getReleasedCount());
 
             Integer second = pool.acquire();
             Assert.assertEquals(Integer.valueOf(2), second);
             pool.release(second);
             Assert.assertEquals(1, pool.stats().getIdleCount());
-            Assert.assertEquals(2, pool.stats().getCreatedCount());
+            Assert.assertEquals(2, pool.stats().getAcquiredCount());
         }
     }
 
     @Test
-    public void testBeforeReleaseThrowsDestroysMemberWithoutThrowingOut() throws Exception {
-        RecordingFactory factory = new RecordingFactory() {
+    public void testBeforeReleaseThrowsReleasesMemberWithoutThrowingOut() throws Exception {
+        RecordingSource source = new RecordingSource() {
             @Override
             public boolean beforeRelease(Integer member) throws Exception {
                 super.beforeRelease(member);
@@ -326,10 +326,10 @@ public class ConcurrentPoolHookTest {
                 return true;
             }
         };
-        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), source)) {
             Integer first = pool.acquire();
             pool.release(first);
-            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
+            assertEvents(source, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "release:1", "afterRelease:1");
             Assert.assertEquals(0, pool.stats().getPoolSize());
 
@@ -341,35 +341,35 @@ public class ConcurrentPoolHookTest {
 
     @Test
     public void testAfterAcquireExceptionIsIsolated() throws Exception {
-        RecordingFactory factory = new RecordingFactory() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public void afterAcquire(Integer member) {
                 super.afterAcquire(member);
                 throw new IllegalStateException("afterAcquire failed");
             }
         };
-        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), source)) {
             Integer first = pool.acquire();
             Assert.assertEquals(Integer.valueOf(1), first);
             pool.release(first);
 
             Integer second = pool.acquire();
             Assert.assertSame(first, second);
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
             pool.release(second);
         }
     }
 
     @Test
     public void testAfterReleaseExceptionIsIsolated() throws Exception {
-        RecordingFactory factory = new RecordingFactory() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public void afterRelease(Integer member) {
                 super.afterRelease(member);
                 throw new IllegalStateException("afterRelease failed");
             }
         };
-        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), source)) {
             Integer first = pool.acquire();
             pool.release(first);
             Assert.assertEquals(1, pool.stats().getIdleCount());
@@ -377,24 +377,24 @@ public class ConcurrentPoolHookTest {
 
             Integer second = pool.acquire();
             Assert.assertSame(first, second);
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
             pool.release(second);
         }
     }
 
     @Test
-    public void testCreateFailurePreservesCauseAndCapacity() throws Exception {
+    public void testAcquireFailurePreservesCauseAndCapacity() throws Exception {
         final AtomicBoolean failOnce = new AtomicBoolean(true);
-        RecordingFactory factory = new RecordingFactory() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public Integer acquire() throws Exception {
                 if (failOnce.compareAndSet(true, false)) {
-                    throw new IOException("create failed");
+                    throw new IOException("acquire failed");
                 }
                 return super.acquire();
             }
         };
-        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), source)) {
             AtomicReference<Throwable> caught = new AtomicReference<>();
             String outcome = TestUtils.runWithTimeout(() -> {
                 try {
@@ -408,29 +408,29 @@ public class ConcurrentPoolHookTest {
             Assert.assertEquals("thrown", outcome);
             Assert.assertTrue(caught.get() instanceof PoolException);
             Assert.assertTrue("应保留原始 cause", caught.get().getCause() instanceof IOException);
-            Assert.assertEquals("create failed", caught.get().getCause().getMessage());
+            Assert.assertEquals("acquire failed", caught.get().getCause().getMessage());
             PoolStats afterFailure = pool.stats();
-            Assert.assertEquals(0, afterFailure.getCreatedCount());
+            Assert.assertEquals(0, afterFailure.getAcquiredCount());
             Assert.assertEquals(0, afterFailure.getPoolSize());
             Assert.assertEquals(0, afterFailure.getActiveCount());
             Assert.assertEquals(0, afterFailure.getIdleCount());
-            Assert.assertEquals(0, afterFailure.getPendingCreateCount());
+            Assert.assertEquals(0, afterFailure.getPendingAcquireCount());
 
             Integer member = pool.acquire();
             Assert.assertEquals(Integer.valueOf(1), member);
             pool.release(member);
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
         }
     }
 
     @Test
-    public void testDestroyFailureIsIsolatedAndShutdownContinues() throws Exception {
-        RecordingFactory factory = new RecordingFactory() {
+    public void testReleaseFailureIsIsolatedAndShutdownContinues() throws Exception {
+        RecordingSource source = new RecordingSource() {
             @Override
             public void release(Integer member) throws Exception {
                 super.release(member);
                 if (member.intValue() == 1) {
-                    throw new IllegalStateException("destroy failed");
+                    throw new IllegalStateException("release failed");
                 }
             }
 
@@ -440,22 +440,22 @@ public class ConcurrentPoolHookTest {
                 return member.intValue() != 1;
             }
         };
-        ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 2, 0), factory);
+        ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 2, 0), source);
         try {
             Integer first = pool.acquire();
             Integer second = pool.acquire();
             pool.release(first);
-            Assert.assertTrue(factory.events.contains("release:1"));
+            Assert.assertTrue(source.events.contains("release:1"));
             pool.release(second);
 
             pool.shutdownNow();
             Assert.assertTrue(pool.awaitTermination(2, TimeUnit.SECONDS));
-            Assert.assertTrue(factory.events.contains("release:2"));
+            Assert.assertTrue(source.events.contains("release:2"));
             PoolStats stats = pool.stats();
             Assert.assertEquals(0, stats.getPoolSize());
             Assert.assertEquals(0, stats.getIdleCount());
             Assert.assertEquals(0, stats.getActiveCount());
-            Assert.assertEquals(stats.getCreatedCount(), stats.getDestroyedCount());
+            Assert.assertEquals(stats.getAcquiredCount(), stats.getReleasedCount());
         } finally {
             pool.shutdownNow();
             Assert.assertTrue(pool.awaitTermination(2, TimeUnit.SECONDS));
@@ -467,7 +467,7 @@ public class ConcurrentPoolHookTest {
         final CountDownLatch hookEntered = new CountDownLatch(1);
         final CountDownLatch hookGate = new CountDownLatch(1);
         final AtomicBoolean blocking = new AtomicBoolean(false);
-        RecordingFactory factory = new RecordingFactory() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public boolean beforeAcquire(Integer member) throws Exception {
                 if (blocking.get() && member.intValue() == 2) {
@@ -477,7 +477,7 @@ public class ConcurrentPoolHookTest {
                 return super.beforeAcquire(member);
             }
         };
-        ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(2, 2, 0), factory);
+        ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(2, 2, 0), source);
         final AtomicReference<Integer> waiterResult = new AtomicReference<>();
         final AtomicReference<Throwable> waiterError = new AtomicReference<>();
         final CountDownLatch waiterDone = new CountDownLatch(1);
@@ -529,7 +529,7 @@ public class ConcurrentPoolHookTest {
         final CountDownLatch hookEntered = new CountDownLatch(1);
         final CountDownLatch hookGate = new CountDownLatch(1);
         final AtomicBoolean blocking = new AtomicBoolean(true);
-        RecordingFactory factory = new RecordingFactory() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public boolean beforeRelease(Integer member) throws Exception {
                 if (blocking.get() && member.intValue() == 1) {
@@ -539,7 +539,7 @@ public class ConcurrentPoolHookTest {
                 return super.beforeRelease(member);
             }
         };
-        ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 2, 0), factory);
+        ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 2, 0), source);
         final AtomicReference<Throwable> releaserError = new AtomicReference<>();
         final CountDownLatch releaserDone = new CountDownLatch(1);
         try {
@@ -582,8 +582,8 @@ public class ConcurrentPoolHookTest {
 
     @Test
     public void testRunAndAcceptReturnMemberOnCallbackException() throws Exception {
-        RecordingFactory factory = new RecordingFactory();
-        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), factory)) {
+        RecordingSource source = new RecordingSource();
+        try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(1, 1, 0), source)) {
             final IllegalStateException runBoom = new IllegalStateException("run boom");
             try {
                 pool.run(m -> {
@@ -596,7 +596,7 @@ public class ConcurrentPoolHookTest {
             PoolStats afterRun = pool.stats();
             Assert.assertEquals(0, afterRun.getActiveCount());
             Assert.assertEquals(1, afterRun.getIdleCount());
-            Assert.assertEquals(1, afterRun.getCreatedCount());
+            Assert.assertEquals(1, afterRun.getAcquiredCount());
 
             final IllegalArgumentException acceptBoom = new IllegalArgumentException("accept boom");
             try {
@@ -612,14 +612,14 @@ public class ConcurrentPoolHookTest {
 
             Integer member = pool.run(m -> m);
             Assert.assertEquals(Integer.valueOf(1), member);
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
         }
     }
 
     @Test
     public void testConcurrentHookStressNoDeadlock() throws Exception {
-        RecordingFactory factory = new RecordingFactory();
-        ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(2, 4, 2), factory);
+        RecordingSource source = new RecordingSource();
+        ConcurrentPool<Integer> pool = new ConcurrentPool<>(config(2, 4, 2), source);
         try {
             TestUtils.runConcurrentTest(6, 25, (t, c) -> {
                 Integer member = pool.acquire();
@@ -638,12 +638,12 @@ public class ConcurrentPoolHookTest {
             Assert.assertEquals(0, stats.getActiveCount());
             Assert.assertEquals(0, stats.getWaitQueueSize());
             Assert.assertEquals(stats.getPoolSize(), stats.getActiveCount() + stats.getIdleCount());
-            Assert.assertTrue(stats.getPoolSize() + stats.getPendingCreateCount() <= stats.getMaximumPoolSize());
+            Assert.assertTrue(stats.getPoolSize() + stats.getPendingAcquireCount() <= stats.getMaximumPoolSize());
         } finally {
             pool.shutdownNow();
             Assert.assertTrue(pool.awaitTermination(3, TimeUnit.SECONDS));
         }
-        Assert.assertEquals(pool.stats().getCreatedCount(), pool.stats().getDestroyedCount());
+        Assert.assertEquals(pool.stats().getAcquiredCount(), pool.stats().getReleasedCount());
         Assert.assertEquals(0, pool.stats().getPoolSize());
     }
 }

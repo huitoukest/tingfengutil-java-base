@@ -33,8 +33,8 @@ public class ConcurrentPoolPerformanceTest {
         }
     }
 
-    private static PoolMemberFactory<Slot> newFactory() {
-        return new PoolMemberFactory<Slot>() {
+    private static PoolMemberSource<Slot> newSource() {
+        return new PoolMemberSource<Slot>() {
             @Override
             public Slot acquire() {
                 return new Slot();
@@ -76,20 +76,20 @@ public class ConcurrentPoolPerformanceTest {
         int[] threadCounts = {8, 16};
         for (int threads : threadCounts) {
             int cycles = threads == 8 ? 200_000 : 150_000;
-            Pool<Slot> fixed8 = Pools.newFixedPool(8, newFactory());
+            Pool<Slot> fixed8 = Pools.newFixedPool(8, newSource());
             try {
                 measure("fixed size=8 threads=" + threads + " mode=0", threads, cycles, fixed8, 0);
                 measure("fixed size=8 threads=" + threads + " mode=1", threads, cycles / 2, fixed8, 1);
             } finally {
                 shutdownAndAwait(fixed8);
             }
-            Pool<Slot> lazy8 = Pools.newLazyFixedPool(8, newFactory());
+            Pool<Slot> lazy8 = Pools.newLazyFixedPool(8, newSource());
             try {
                 measure("lazy  size=8 threads=" + threads + " mode=0", threads, cycles, lazy8, 0);
             } finally {
                 shutdownAndAwait(lazy8);
             }
-            Pool<Slot> fixed16 = Pools.newFixedPool(16, newFactory());
+            Pool<Slot> fixed16 = Pools.newFixedPool(16, newSource());
             try {
                 measure("fixed size=16 threads=" + threads + " mode=0", threads, cycles, fixed16, 0);
             } finally {

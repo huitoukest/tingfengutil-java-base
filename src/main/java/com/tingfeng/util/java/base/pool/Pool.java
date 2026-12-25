@@ -21,10 +21,10 @@ public interface Pool<T> extends AutoCloseable {
      * 池已关闭抛 {@link com.tingfeng.util.java.base.pool.PoolShutdownException}；
      * 等待被中断时抛 {@link com.tingfeng.util.java.base.pool.PoolException} 并恢复中断标记。</p>
      *
-     * <p>超时仅约束在等待队列中的等待时间，不约束工厂 {@code create}、{@code beforeAcquire}
+     * <p>超时仅约束在等待队列中的等待时间，不约束来源 {@code acquire}、{@code beforeAcquire}
      * 钩子的执行耗时以及空闲成员被拒绝后的重试耗时。</p>
      *
-     * <p>若成员交接/创建授权已经先于中断完成，借用可能成功返回成员并保留中断标记。</p>
+     * <p>若成员交接/获取授权已经先于中断完成，借用可能成功返回成员并保留中断标记。</p>
      *
      * @return 借出的成员
      */
@@ -33,8 +33,8 @@ public interface Pool<T> extends AutoCloseable {
     /**
      * 在指定超时时间内尝试借用一个成员。
      *
-     * <p>超时仅约束在等待队列中的等待时间；0 表示不等待队列，但若策略允许且需要创建成员，
-     * 仍可能同步执行创建；成员交接/创建授权先于中断完成时可能成功返回并保留中断标记。</p>
+     * <p>超时仅约束在等待队列中的等待时间；0 表示不等待队列，但若策略允许且需要从来源获取成员，
+     * 仍可能同步执行获取；成员交接/获取授权先于中断完成时可能成功返回并保留中断标记。</p>
      *
      * @param timeout 超时时间，必须 &gt;= 0；0 表示不等待
      * @param unit    时间单位，不能为 {@code null}
@@ -81,12 +81,12 @@ public interface Pool<T> extends AutoCloseable {
     PoolStats stats();
 
     /**
-     * 优雅关闭：拒绝新借用；已排队等待者可被归还成员继续服务；空闲成员销毁；全部成员归还后终止。
+     * 优雅关闭：拒绝新借用；已排队等待者可被归还成员继续服务；空闲成员释放；全部成员归还后终止。
      */
     void shutdown();
 
     /**
-     * 立即关闭：终止等待者、销毁空闲成员；借出成员在归还时销毁。
+     * 立即关闭：终止等待者、释放空闲成员；借出成员在归还时释放。
      */
     void shutdownNow();
 

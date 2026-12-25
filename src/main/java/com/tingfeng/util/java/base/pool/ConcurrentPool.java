@@ -24,10 +24,10 @@ import java.util.function.Function;
  *
  * <p>热路径采用 HikariCP {@code ConcurrentBag} 风格：优先从线程本地 LIFO 空闲缓存无锁获取，
  * 其次扫描共享列表并通过 entry 状态 CAS 抢占空闲成员；达到容量后通过公平
- * {@link SynchronousQueue} 将归还成员直接交接给等待者。控制平面的创建配额、等待队列、
+ * {@link SynchronousQueue} 将归还成员直接交接给等待者。控制平面的获取配额、等待队列、
  * 生命周期、过期淘汰与关闭逻辑仅在慢路径执行，热借还路径不获取全局互斥锁。</p>
  *
- * <p>支持 {@link PoolConfig} 的完整能力：core/max 容量、{@link MemberCreationPolicy}、
+ * <p>支持 {@link PoolConfig} 的完整能力：core/max 容量、{@link MemberAcquirePolicy}、
  * 有界等待队列、借用超时、keepAlive / maxLifetime 淘汰、维护线程懒启动、
  * 钩子、统计与优雅/立即关闭。</p>
  *
@@ -47,25 +47,25 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
     private static final int REMOVED = -1;
 
     private static final int THREAD_LOCAL_CACHE_LIMIT = 16;
-    private static final Object CREATE_GRANT = new Object();
+    private static final Object ACQUIRE_GRANT = new Object();
     private static final AtomicLong POOL_ID = new AtomicLong();
 
     private static final class Entry<T> {
         final T member;
         final AtomicInteger state = new AtomicInteger(IDLE);
-        final long createNanos;
+        final long acquireNanos;
         volatile long lastIdleNanos;
 
-        Entry(T member, long createNanos, long lastIdleNanos) {
+        Entry(T member, long acquireNanos, long lastIdleNanos) {
             this.member = member;
-            this.createNanos = createNanos;
+            this.acquireNanos = acquireNanos;
             this.lastIdleNanos = lastIdleNanos;
         }
     }
 
     private static final class AdmissionResult<T> {
         static final int ENTRY = 1;
-        static final int CREATE = 2;
+        static final int ACQUIRE = 2;
         static final int WAIT = 3;
         static final int TIMEOUT = 4;
 
@@ -83,8 +83,8 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
             return new AdmissionResult<T>(ENTRY, entry, null);
         }
 
-        static <T> AdmissionResult<T> create() {
-            return new AdmissionResult<T>(CREATE, null, null);
+        static <T> AdmissionResult<T> acquire() {
+            return new AdmissionResult<T>(ACQUIRE, null, null);
         }
 
         static <T> AdmissionResult<T> wait(Thread thread) {
@@ -98,12 +98,12 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
 
     private static final class WaitResult<T> {
         final Entry<T> entry;
-        final boolean createGrant;
+        final boolean acquireGrant;
         final boolean timedOut;
 
-        private WaitResult(Entry<T> entry, boolean createGrant, boolean timedOut) {
+        private WaitResult(Entry<T> entry, boolean acquireGrant, boolean timedOut) {
             this.entry = entry;
-            this.createGrant = createGrant;
+            this.acquireGrant = acquireGrant;
             this.timedOut = timedOut;
         }
 
@@ -111,7 +111,7 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
             return new WaitResult<T>(entry, false, false);
         }
 
-        static <T> WaitResult<T> createGrant() {
+        static <T> WaitResult<T> acquireGrant() {
             return new WaitResult<T>(null, true, false);
         }
 
@@ -121,10 +121,10 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
     }
 
     private final long poolId = POOL_ID.incrementAndGet();
-    private final PoolMemberFactory<T> factory;
+    private final PoolMemberSource<T> source;
     private final int corePoolSize;
     private final int maximumPoolSize;
-    private final MemberCreationPolicy creationPolicy;
+    private final MemberAcquirePolicy acquisitionPolicy;
     private final int waitQueueCapacity;
     private final long acquireTimeoutNanos;
     private final long keepAliveNanos;
@@ -147,11 +147,11 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
     private final Set<Thread> waitingThreads =
             Collections.newSetFromMap(new ConcurrentHashMap<Thread, Boolean>());
     private final AtomicInteger totalCount = new AtomicInteger();
-    private final AtomicInteger pendingCreates = new AtomicInteger();
-    private final AtomicInteger pendingDestroys = new AtomicInteger();
+    private final AtomicInteger pendingAcquires = new AtomicInteger();
+    private final AtomicInteger pendingReleases = new AtomicInteger();
     private final AtomicInteger largestPoolSize = new AtomicInteger();
-    private final AtomicLong createdCount = new AtomicLong();
-    private final AtomicLong destroyedCount = new AtomicLong();
+    private final AtomicLong acquiredCount = new AtomicLong();
+    private final AtomicLong releasedCount = new AtomicLong();
 
     private final ReentrantLock lock = new ReentrantLock();
     private final Condition termination = lock.newCondition();
@@ -164,14 +164,14 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
      * 创建资源池。
      *
      * @param config  池配置
-     * @param factory 成员工厂
+     * @param source 成员来源
      */
-    public ConcurrentPool(PoolConfig config, PoolMemberFactory<T> factory) {
+    public ConcurrentPool(PoolConfig config, PoolMemberSource<T> source) {
         Objects.requireNonNull(config, "config");
-        this.factory = Objects.requireNonNull(factory, "factory");
+        this.source = Objects.requireNonNull(source, "source");
         this.corePoolSize = config.getCorePoolSize();
         this.maximumPoolSize = config.getMaximumPoolSize();
-        this.creationPolicy = config.getMemberCreationPolicy();
+        this.acquisitionPolicy = config.getMemberAcquirePolicy();
         this.waitQueueCapacity = config.getWaitQueueCapacity();
         this.acquireTimeoutNanos = config.getAcquireTimeoutNanos();
         this.keepAliveNanos = config.getKeepAliveNanos();
@@ -278,13 +278,13 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
         }
         int activeCount = poolSize - idleCount;
         return new PoolStats(corePoolSize, maximumPoolSize, poolSize, activeCount, idleCount,
-                waiters.get(), pendingCreates.get(), largestPoolSize.get(),
-                createdCount.get(), destroyedCount.get());
+                waiters.get(), pendingAcquires.get(), largestPoolSize.get(),
+                acquiredCount.get(), releasedCount.get());
     }
 
     @Override
     public void shutdown() {
-        List<Entry<T>> toDestroy = null;
+        List<Entry<T>> toRelease = null;
         lock.lock();
         try {
             if (lifecycleState != RUNNING) {
@@ -292,18 +292,18 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
             }
             lifecycleState = SHUTDOWN;
             maintenanceSignal.signalAll();
-            toDestroy = drainIdleLocked();
+            toRelease = drainIdleForReleaseLocked();
         } finally {
             lock.unlock();
         }
-        destroyDetachedEntries(toDestroy);
+        releaseDetachedEntries(toRelease);
         abortUnservableWaiters();
         checkTermination();
     }
 
     @Override
     public void shutdownNow() {
-        List<Entry<T>> toDestroy;
+        List<Entry<T>> toRelease;
         lock.lock();
         try {
             if (lifecycleState == TERMINATED) {
@@ -312,11 +312,11 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
             lifecycleState = SHUTDOWN;
             stopNow = true;
             maintenanceSignal.signalAll();
-            toDestroy = drainIdleLocked();
+            toRelease = drainIdleForReleaseLocked();
         } finally {
             lock.unlock();
         }
-        destroyDetachedEntries(toDestroy);
+        releaseDetachedEntries(toRelease);
         abortUnservableWaiters();
         checkTermination();
     }
@@ -401,8 +401,8 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
             }
 
             AdmissionResult<T> admission = admit(deadlineNanos);
-            if (admission.type == AdmissionResult.CREATE) {
-                return createReservedAndAcquire();
+            if (admission.type == AdmissionResult.ACQUIRE) {
+                return acquireReservedAndAcquire();
             }
             if (admission.type == AdmissionResult.TIMEOUT) {
                 if (throwOnTimeout) {
@@ -430,8 +430,8 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
                 }
                 return null;
             }
-            if (result.createGrant) {
-                return createReservedAndAcquire();
+            if (result.acquireGrant) {
+                return acquireReservedAndAcquire();
             }
             if (result.entry != null) {
                 Entry<T> handed = result.entry;
@@ -463,31 +463,31 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
                 return AdmissionResult.entry(entry);
             }
             int total = totalCount.get();
-            boolean create = false;
+            boolean acquire = false;
             boolean wait = false;
-            if (creationPolicy == MemberCreationPolicy.QUEUE_FIRST) {
+            if (acquisitionPolicy == MemberAcquirePolicy.QUEUE_FIRST) {
                 if (total < corePoolSize || total == 0) {
-                    create = true;
+                    acquire = true;
                 } else if (waiters.get() < waitQueueCapacity) {
                     wait = true;
                 } else if (total < maximumPoolSize) {
-                    create = true;
+                    acquire = true;
                 } else {
                     throw rejectedException();
                 }
             } else {
                 if (total < maximumPoolSize) {
-                    create = true;
+                    acquire = true;
                 } else if (waiters.get() < waitQueueCapacity) {
                     wait = true;
                 } else {
                     throw rejectedException();
                 }
             }
-            if (create) {
+            if (acquire) {
                 totalCount.incrementAndGet();
-                pendingCreates.incrementAndGet();
-                return AdmissionResult.create();
+                pendingAcquires.incrementAndGet();
+                return AdmissionResult.acquire();
             }
             if (wait) {
                 if (deadlineNanos != Long.MAX_VALUE
@@ -550,9 +550,9 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
                 if (token == null) {
                     return WaitResult.timedOut();
                 }
-                if (token == CREATE_GRANT) {
+                if (token == ACQUIRE_GRANT) {
                     slotConsumed = true;
-                    return WaitResult.createGrant();
+                    return WaitResult.acquireGrant();
                 }
                 @SuppressWarnings("unchecked")
                 Entry<T> entry = (Entry<T>) token;
@@ -600,26 +600,26 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
 
     private Entry<T> deliverReusedEntry(Entry<T> entry) {
         if (stopNow) {
-            destroyOwnedEntry(entry);
+            releaseOwnedEntry(entry);
             throw new PoolShutdownException("pool is shutdown");
         }
         boolean accepted;
         try {
-            accepted = factory.beforeAcquire(entry.member);
+            accepted = source.beforeAcquire(entry.member);
         } catch (Throwable t) {
             LogUtils.warn("beforeAcquire hook failed", t);
             accepted = false;
         }
         if (!accepted) {
-            destroyOwnedEntry(entry);
+            releaseOwnedEntry(entry);
             return null;
         }
         if (stopNow) {
-            destroyOwnedEntry(entry);
+            releaseOwnedEntry(entry);
             throw new PoolShutdownException("pool is shutdown");
         }
         try {
-            factory.afterAcquire(entry.member);
+            source.afterAcquire(entry.member);
         } catch (Throwable t) {
             LogUtils.warn("afterAcquire hook failed", t);
         }
@@ -628,11 +628,11 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
 
     // ==================== creation ====================
 
-    private Entry<T> createReservedAndAcquire() {
+    private Entry<T> acquireReservedAndAcquire() {
         lock.lock();
         try {
             if (lifecycleState != RUNNING) {
-                pendingCreates.decrementAndGet();
+                pendingAcquires.decrementAndGet();
                 totalCount.decrementAndGet();
                 abortUnservableWaiters();
                 checkTermination();
@@ -643,13 +643,13 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
         }
         T member;
         try {
-            member = factory.acquire();
+            member = source.acquire();
         } catch (Throwable t) {
-            creationFailed();
+            acquisitionFailed();
             throw new PoolException("acquire pool member failed", t);
         }
         if (member == null) {
-            creationFailed();
+            acquisitionFailed();
             throw new PoolException("acquire pool member returned null");
         }
 
@@ -658,26 +658,26 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
         boolean added = false;
         lock.lock();
         try {
-            pendingCreates.decrementAndGet();
+            pendingAcquires.decrementAndGet();
             if (lifecycleState == RUNNING) {
                 entry.state.set(IN_USE);
                 sharedList.add(entry);
-                createdCount.incrementAndGet();
+                acquiredCount.incrementAndGet();
                 updateLargest(sharedList.size());
                 ensureMaintenanceStartedLocked();
                 added = true;
             } else {
                 totalCount.decrementAndGet();
-                createdCount.incrementAndGet();
-                destroyedCount.incrementAndGet();
-                pendingDestroys.incrementAndGet();
+                acquiredCount.incrementAndGet();
+                releasedCount.incrementAndGet();
+                pendingReleases.incrementAndGet();
             }
         } finally {
             lock.unlock();
         }
         if (!added) {
-            destroyMemberSilently(member);
-            pendingDestroys.decrementAndGet();
+            releaseMemberSilently(member);
+            pendingReleases.decrementAndGet();
             abortUnservableWaiters();
             checkTermination();
             throw new PoolShutdownException("pool is shutdown");
@@ -686,42 +686,42 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
         boolean accepted;
         Throwable failure = null;
         try {
-            accepted = factory.beforeAcquire(member);
+            accepted = source.beforeAcquire(member);
         } catch (Throwable t) {
             LogUtils.warn("beforeAcquire hook failed", t);
             accepted = false;
             failure = t;
         }
         if (!accepted) {
-            destroyOwnedEntry(entry);
+            releaseOwnedEntry(entry);
             throw new PoolException("new pool member rejected by beforeAcquire", failure);
         }
         if (stopNow) {
-            destroyOwnedEntry(entry);
+            releaseOwnedEntry(entry);
             throw new PoolShutdownException("pool is shutdown");
         }
         try {
-            factory.afterAcquire(member);
+            source.afterAcquire(member);
         } catch (Throwable t) {
             LogUtils.warn("afterAcquire hook failed", t);
         }
         return entry;
     }
 
-    private void creationFailed() {
+    private void acquisitionFailed() {
         lock.lock();
         try {
-            pendingCreates.decrementAndGet();
+            pendingAcquires.decrementAndGet();
             totalCount.decrementAndGet();
         } finally {
             lock.unlock();
         }
-        grantCreateToWaiterIfPossible();
+        grantAcquireToWaiterIfPossible();
         abortUnservableWaiters();
         checkTermination();
     }
 
-    // ==================== release / destroy ====================
+    // ==================== release ====================
 
     private void releaseEntry(Entry<T> entry) {
         if (!entry.state.compareAndSet(IN_USE, RELEASING)) {
@@ -729,13 +729,13 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
         }
         boolean ok;
         try {
-            ok = factory.beforeRelease(entry.member);
+            ok = source.beforeRelease(entry.member);
         } catch (Throwable t) {
             LogUtils.warn("beforeRelease hook failed", t);
             ok = false;
         }
         if (ok && expiryEnabled && maxLifetimeNanos > 0
-                && System.nanoTime() - entry.createNanos >= maxLifetimeNanos) {
+                && System.nanoTime() - entry.acquireNanos >= maxLifetimeNanos) {
             ok = false;
         }
 
@@ -750,7 +750,7 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
                             if (lifecycleState == RUNNING) {
                                 cacheLocalIdle(entry);
                             } else {
-                                destroyIdleEntry(entry);
+                                releaseIdleEntry(entry);
                             }
                         }
                     }
@@ -760,7 +760,7 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
                     if (lifecycleState == RUNNING) {
                         cacheLocalIdle(entry);
                     } else {
-                        destroyIdleEntry(entry);
+                        releaseIdleEntry(entry);
                     }
                 }
             } else if (state == SHUTDOWN && !stopNow && waiters.get() > 0) {
@@ -768,17 +768,17 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
                 entry.state.set(HANDOFF);
                 if (!handoffToWaiter(entry)) {
                     if (entry.state.compareAndSet(HANDOFF, IDLE)) {
-                        destroyIdleEntry(entry);
+                        releaseIdleEntry(entry);
                     }
                 }
             } else {
-                destroyReleasingEntry(entry);
+                releaseReleasingEntry(entry);
             }
         } else {
-            destroyReleasingEntry(entry);
+            releaseReleasingEntry(entry);
         }
         try {
-            factory.afterRelease(entry.member);
+            source.afterRelease(entry.member);
         } catch (Throwable t) {
             LogUtils.warn("afterRelease hook failed", t);
         }
@@ -827,12 +827,12 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
         }
     }
 
-    private boolean offerCreateGrant() {
+    private boolean offerAcquireGrant() {
         for (int i = 1, waiting = waiters.get(); waiting > 0; i++, waiting = waiters.get()) {
             if (lifecycleState != RUNNING) {
                 return false;
             }
-            if (handoffQueue.offer(CREATE_GRANT)) {
+            if (handoffQueue.offer(ACQUIRE_GRANT)) {
                 decrementWaiters();
                 return true;
             }
@@ -845,7 +845,7 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
         return false;
     }
 
-    private void grantCreateToWaiterIfPossible() {
+    private void grantAcquireToWaiterIfPossible() {
         for (;;) {
             if (lifecycleState != RUNNING || waiters.get() <= 0) {
                 return;
@@ -859,16 +859,16 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
                     return;
                 }
                 totalCount.incrementAndGet();
-                pendingCreates.incrementAndGet();
+                pendingAcquires.incrementAndGet();
             } finally {
                 lock.unlock();
             }
-            if (offerCreateGrant()) {
+            if (offerAcquireGrant()) {
                 return;
             }
             lock.lock();
             try {
-                pendingCreates.decrementAndGet();
+                pendingAcquires.decrementAndGet();
                 totalCount.decrementAndGet();
             } finally {
                 lock.unlock();
@@ -883,7 +883,7 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
 
     private boolean shouldEvictIdle(Entry<T> entry) {
         long now = System.nanoTime();
-        if (maxLifetimeNanos > 0 && now - entry.createNanos >= maxLifetimeNanos) {
+        if (maxLifetimeNanos > 0 && now - entry.acquireNanos >= maxLifetimeNanos) {
             return true;
         }
         if (keepAliveNanos > 0 && now - entry.lastIdleNanos >= keepAliveNanos) {
@@ -894,78 +894,78 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
 
     private void evictOwnedEntry(Entry<T> entry) {
         if (entry.state.compareAndSet(IN_USE, REMOVED)) {
-            detachAndDestroy(entry);
+            detachAndRelease(entry);
         }
     }
 
-    private void destroyOwnedEntry(Entry<T> entry) {
+    private void releaseOwnedEntry(Entry<T> entry) {
         if (entry.state.compareAndSet(IN_USE, REMOVED)) {
-            detachAndDestroy(entry);
+            detachAndRelease(entry);
         }
     }
 
-    private void destroyReleasingEntry(Entry<T> entry) {
+    private void releaseReleasingEntry(Entry<T> entry) {
         if (entry.state.compareAndSet(RELEASING, REMOVED)) {
-            detachAndDestroy(entry);
+            detachAndRelease(entry);
         }
     }
 
-    private void destroyIdleEntry(Entry<T> entry) {
+    private void releaseIdleEntry(Entry<T> entry) {
         if (entry.state.compareAndSet(IDLE, REMOVED)) {
-            detachAndDestroy(entry);
+            detachAndRelease(entry);
         }
     }
 
-    private void detachAndDestroy(Entry<T> entry) {
+    private void detachAndRelease(Entry<T> entry) {
         if (!sharedList.remove(entry)) {
             return;
         }
         totalCount.decrementAndGet();
-        destroyedCount.incrementAndGet();
-        pendingDestroys.incrementAndGet();
-        destroyMemberSilently(entry.member);
-        pendingDestroys.decrementAndGet();
+        releasedCount.incrementAndGet();
+        pendingReleases.incrementAndGet();
+        releaseMemberSilently(entry.member);
+        pendingReleases.decrementAndGet();
         if (lifecycleState == RUNNING) {
-            grantCreateToWaiterIfPossible();
+            grantAcquireToWaiterIfPossible();
         }
         abortUnservableWaiters();
         checkTermination();
     }
 
-    private void destroyMemberSilently(T member) {
+    private void releaseMemberSilently(T member) {
         try {
-            factory.release(member);
+            source.release(member);
         } catch (Throwable t) {
             LogUtils.error("release pool member failed", t);
         }
     }
 
-    private List<Entry<T>> drainIdleLocked() {
-        List<Entry<T>> toDestroy = null;
+    private List<Entry<T>> drainIdleForReleaseLocked() {
+        List<Entry<T>> toRelease = null;
         for (Entry<T> entry : sharedList) {
             if (entry.state.compareAndSet(IDLE, REMOVED)) {
                 if (!sharedList.remove(entry)) {
                     continue;
                 }
                 totalCount.decrementAndGet();
-                destroyedCount.incrementAndGet();
-                pendingDestroys.incrementAndGet();
-                if (toDestroy == null) {
-                    toDestroy = new ArrayList<Entry<T>>(2);
+                releasedCount.incrementAndGet();
+                pendingReleases.incrementAndGet();
+                if (toRelease == null) {
+                    toRelease = new ArrayList<Entry<T>>(2);
                 }
-                toDestroy.add(entry);
+                toRelease.add(entry);
             }
         }
-        return toDestroy;
+        return toRelease;
     }
 
-    private void destroyDetachedEntries(List<Entry<T>> entries) {
+    private void releaseDetachedEntries(List<Entry<T>> entries) {
         if (entries == null) {
             return;
         }
         for (Entry<T> entry : entries) {
-            destroyMemberSilently(entry.member);
-            pendingDestroys.decrementAndGet();
+            releaseMemberSilently(entry.member);
+            pendingReleases.decrementAndGet();
         }
     }
 
@@ -983,20 +983,20 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
                     return started;
                 }
                 totalCount.incrementAndGet();
-                pendingCreates.incrementAndGet();
+                pendingAcquires.incrementAndGet();
             } finally {
                 lock.unlock();
             }
 
             T member;
             try {
-                member = factory.acquire();
+                member = source.acquire();
             } catch (Throwable t) {
-                creationFailed();
+                acquisitionFailed();
                 throw new PoolException("acquire pool member failed", t);
             }
             if (member == null) {
-                creationFailed();
+                acquisitionFailed();
                 throw new PoolException("acquire pool member returned null");
             }
 
@@ -1005,26 +1005,26 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
             boolean added = false;
             lock.lock();
             try {
-                pendingCreates.decrementAndGet();
+                pendingAcquires.decrementAndGet();
                 if (lifecycleState == RUNNING) {
                     entry.state.set(IDLE);
                     sharedList.add(entry);
-                    createdCount.incrementAndGet();
+                    acquiredCount.incrementAndGet();
                     updateLargest(sharedList.size());
                     ensureMaintenanceStartedLocked();
                     added = true;
                 } else {
                     totalCount.decrementAndGet();
-                    createdCount.incrementAndGet();
-                    destroyedCount.incrementAndGet();
-                    pendingDestroys.incrementAndGet();
+                    acquiredCount.incrementAndGet();
+                    releasedCount.incrementAndGet();
+                    pendingReleases.incrementAndGet();
                 }
             } finally {
                 lock.unlock();
             }
             if (!added) {
-                destroyMemberSilently(member);
-                pendingDestroys.decrementAndGet();
+                releaseMemberSilently(member);
+                pendingReleases.decrementAndGet();
                 abortUnservableWaiters();
                 checkTermination();
                 return started;
@@ -1036,7 +1036,7 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
                         if (lifecycleState == RUNNING) {
                             cacheLocalIdle(entry);
                         } else {
-                            destroyIdleEntry(entry);
+                            releaseIdleEntry(entry);
                         }
                     }
                 }
@@ -1085,11 +1085,11 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
             }
             if (expired != null) {
                 for (Entry<T> entry : expired) {
-                    destroyMemberSilently(entry.member);
-                    pendingDestroys.decrementAndGet();
+                    releaseMemberSilently(entry.member);
+                    pendingReleases.decrementAndGet();
                 }
                 if (lifecycleState == RUNNING) {
-                    grantCreateToWaiterIfPossible();
+                    grantAcquireToWaiterIfPossible();
                 }
                 abortUnservableWaiters();
                 checkTermination();
@@ -1105,7 +1105,7 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
                 continue;
             }
             boolean lifetimeExpired = maxLifetimeNanos > 0
-                    && now - entry.createNanos >= maxLifetimeNanos;
+                    && now - entry.acquireNanos >= maxLifetimeNanos;
             boolean idleExpired = keepAliveNanos > 0
                     && now - entry.lastIdleNanos >= keepAliveNanos;
             boolean evictByKeepAlive = idleExpired
@@ -1116,8 +1116,8 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
                         continue;
                     }
                     totalCount.decrementAndGet();
-                    destroyedCount.incrementAndGet();
-                    pendingDestroys.incrementAndGet();
+                    releasedCount.incrementAndGet();
+                    pendingReleases.incrementAndGet();
                     if (expired == null) {
                         expired = new ArrayList<Entry<T>>(2);
                     }
@@ -1131,7 +1131,7 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
     // ==================== lifecycle helpers ====================
 
     private boolean isUnservableForWaiters() {
-        return !stopNow && sharedList.isEmpty() && pendingCreates.get() == 0
+        return !stopNow && sharedList.isEmpty() && pendingAcquires.get() == 0
                 && totalCount.get() == 0;
     }
 
@@ -1139,7 +1139,7 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
         if (lifecycleState != SHUTDOWN || waiters.get() <= 0) {
             return;
         }
-        if (!stopNow && !(sharedList.isEmpty() && pendingCreates.get() == 0
+        if (!stopNow && !(sharedList.isEmpty() && pendingAcquires.get() == 0
                 && totalCount.get() == 0)) {
             return;
         }
@@ -1156,10 +1156,10 @@ public final class ConcurrentPool<T> extends AbstractPool<T> {
         try {
             if (lifecycleState == SHUTDOWN
                     && sharedList.isEmpty()
-                    && pendingCreates.get() == 0
+                    && pendingAcquires.get() == 0
                     && totalCount.get() == 0
                     && waiters.get() == 0
-                    && pendingDestroys.get() == 0) {
+                    && pendingReleases.get() == 0) {
                 lifecycleState = TERMINATED;
                 termination.signalAll();
             }

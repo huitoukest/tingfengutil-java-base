@@ -15,15 +15,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 创建策略、等待队列、超时、中断与统计行为测试
+ * 获取策略、等待队列、超时、中断与统计行为测试
  */
 public class ConcurrentPoolPolicyTest {
 
-    private static PoolConfig config(MemberCreationPolicy policy, int core, int max, int queue, long acquireTimeoutMs) {
+    private static PoolConfig config(MemberAcquirePolicy policy, int core, int max, int queue, long acquireTimeoutMs) {
         return PoolConfig.builder()
                 .corePoolSize(core)
                 .maximumPoolSize(max)
-                .memberCreationPolicy(policy)
+                .memberAcquirePolicy(policy)
                 .waitQueueCapacity(queue)
                 .acquireTimeout(acquireTimeoutMs, TimeUnit.MILLISECONDS)
                 .keepAlive(1, TimeUnit.HOURS)
@@ -31,8 +31,8 @@ public class ConcurrentPoolPolicyTest {
                 .build();
     }
 
-    private static PoolMemberFactory<Object> simpleFactory() {
-        return new PoolMemberFactory<Object>() {
+    private static PoolMemberSource<Object> simpleSource() {
+        return new PoolMemberSource<Object>() {
             @Override
             public Object acquire() {
                 return new Object();
@@ -150,13 +150,13 @@ public class ConcurrentPoolPolicyTest {
     @Test
     public void testQueueFirstFullScenario() {
         ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.QUEUE_FIRST, 2, 5, 3, 0), simpleFactory());
+                config(MemberAcquirePolicy.QUEUE_FIRST, 2, 5, 3, 0), simpleSource());
         try (Cleanup c = new Cleanup(pool)) {
             Object o1 = pool.acquire();
             Object o2 = pool.acquire();
             c.track(o1);
             c.track(o2);
-            Assert.assertEquals(2, pool.stats().getCreatedCount());
+            Assert.assertEquals(2, pool.stats().getAcquiredCount());
 
             AcquireTask w1 = c.task();
             Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 2000));
@@ -164,7 +164,7 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 2, 2000));
             AcquireTask w3 = c.task();
             Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 3, 2000));
-            Assert.assertEquals(2, pool.stats().getCreatedCount());
+            Assert.assertEquals(2, pool.stats().getAcquiredCount());
             Assert.assertEquals(2, pool.stats().getActiveCount());
             Assert.assertEquals(0, pool.stats().getIdleCount());
 
@@ -173,13 +173,13 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertNull(w1.error.get());
             Assert.assertSame(o1, w1.result.get());
             Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 2, 2000));
-            Assert.assertEquals(2, pool.stats().getCreatedCount());
+            Assert.assertEquals(2, pool.stats().getAcquiredCount());
             Assert.assertEquals(2, pool.stats().getActiveCount());
             Assert.assertEquals(0, pool.stats().getIdleCount());
 
             AcquireTask w4 = c.task();
             Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 3, 2000));
-            Assert.assertEquals(2, pool.stats().getCreatedCount());
+            Assert.assertEquals(2, pool.stats().getAcquiredCount());
 
             AcquireTask w5 = c.task();
             Assert.assertTrue("队列满且总数小于 max 时应扩容", w5.awaitDone(2000));
@@ -199,7 +199,7 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertEquals(5, peak.getPoolSize());
             Assert.assertEquals(5, peak.getActiveCount());
             Assert.assertEquals(0, peak.getIdleCount());
-            Assert.assertEquals(5, peak.getCreatedCount());
+            Assert.assertEquals(5, peak.getAcquiredCount());
             Assert.assertEquals(5, peak.getLargestPoolSize());
             Assert.assertEquals(3, peak.getWaitQueueSize());
 
@@ -228,17 +228,17 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertEquals(0, settled.getActiveCount());
             Assert.assertEquals(5, settled.getIdleCount());
             Assert.assertEquals(0, settled.getWaitQueueSize());
-            Assert.assertEquals(5, settled.getCreatedCount());
+            Assert.assertEquals(5, settled.getAcquiredCount());
             Assert.assertEquals(5, settled.getLargestPoolSize());
         }
-        Assert.assertEquals(5, pool.stats().getDestroyedCount());
+        Assert.assertEquals(5, pool.stats().getReleasedCount());
         Assert.assertEquals(0, pool.stats().getPoolSize());
     }
 
     @Test
     public void testMaxMemberFirstFullScenario() {
         ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.MAX_MEMBER_FIRST, 2, 5, 3, 0), simpleFactory());
+                config(MemberAcquirePolicy.MAX_MEMBER_FIRST, 2, 5, 3, 0), simpleSource());
         try (Cleanup c = new Cleanup(pool)) {
             Object o1 = pool.acquire();
             Object o2 = pool.acquire();
@@ -246,11 +246,11 @@ public class ConcurrentPoolPolicyTest {
             c.track(o2);
 
             AcquireTask w1 = c.task();
-            Assert.assertTrue("核心满后应先创建到 max", w1.awaitDone(2000));
+            Assert.assertTrue("核心满后应先获取到 max", w1.awaitDone(2000));
             Object m3 = w1.result.get();
             Assert.assertNotNull(m3);
             c.track(m3);
-            Assert.assertEquals(3, pool.stats().getCreatedCount());
+            Assert.assertEquals(3, pool.stats().getAcquiredCount());
             Assert.assertEquals(0, pool.stats().getWaitQueueSize());
 
             AcquireTask w2 = c.task();
@@ -263,7 +263,7 @@ public class ConcurrentPoolPolicyTest {
             c.track(m5);
 
             PoolStats peak = pool.stats();
-            Assert.assertEquals(5, peak.getCreatedCount());
+            Assert.assertEquals(5, peak.getAcquiredCount());
             Assert.assertEquals(5, peak.getActiveCount());
             Assert.assertEquals(5, peak.getLargestPoolSize());
             Assert.assertEquals(0, peak.getWaitQueueSize());
@@ -274,7 +274,7 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 2, 2000));
             AcquireTask w6 = c.task();
             Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 3, 2000));
-            Assert.assertEquals(5, pool.stats().getCreatedCount());
+            Assert.assertEquals(5, pool.stats().getAcquiredCount());
             Assert.assertEquals(5, pool.stats().getActiveCount());
 
             AcquireTask w7 = c.task();
@@ -300,26 +300,26 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertEquals(5, settled.getPoolSize());
             Assert.assertEquals(5, settled.getIdleCount());
             Assert.assertEquals(0, settled.getActiveCount());
-            Assert.assertEquals(5, settled.getCreatedCount());
+            Assert.assertEquals(5, settled.getAcquiredCount());
         }
-        Assert.assertEquals(5, pool.stats().getDestroyedCount());
+        Assert.assertEquals(5, pool.stats().getReleasedCount());
     }
 
     @Test
     public void testCoreEqualsMaxBehavesSameForBothPolicies() {
-        for (MemberCreationPolicy policy : MemberCreationPolicy.values()) {
+        for (MemberAcquirePolicy policy : MemberAcquirePolicy.values()) {
             ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                    config(policy, 2, 2, 1, 0), simpleFactory());
+                    config(policy, 2, 2, 1, 0), simpleSource());
             try (Cleanup c = new Cleanup(pool)) {
                 Object a = pool.acquire();
                 Object b = pool.acquire();
                 c.track(a);
                 c.track(b);
-                Assert.assertEquals(2, pool.stats().getCreatedCount());
+                Assert.assertEquals(2, pool.stats().getAcquiredCount());
 
                 AcquireTask w1 = c.task();
                 Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 2000));
-                Assert.assertEquals(2, pool.stats().getCreatedCount());
+                Assert.assertEquals(2, pool.stats().getAcquiredCount());
 
                 AcquireTask w2 = c.task();
                 Assert.assertTrue(w2.awaitDone(2000));
@@ -330,29 +330,29 @@ public class ConcurrentPoolPolicyTest {
                 Assert.assertTrue(w1.awaitDone(2000));
                 Assert.assertSame(a, w1.result.get());
                 Assert.assertEquals(0, pool.stats().getWaitQueueSize());
-                Assert.assertEquals(2, pool.stats().getCreatedCount());
+                Assert.assertEquals(2, pool.stats().getAcquiredCount());
             }
         }
     }
 
     @Test
-    public void testCoreZeroBootstrapThenNoQueueCreatesUpToMax() {
+    public void testCoreZeroBootstrapThenNoQueueAcquiresUpToMax() {
         ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.QUEUE_FIRST, 0, 2, 0, 0), simpleFactory());
+                config(MemberAcquirePolicy.QUEUE_FIRST, 0, 2, 0, 0), simpleSource());
         try (Cleanup c = new Cleanup(pool)) {
             Assert.assertEquals(0, pool.stats().getPoolSize());
             Object first = pool.acquire();
             c.track(first);
             PoolStats afterBootstrap = pool.stats();
             Assert.assertEquals(1, afterBootstrap.getPoolSize());
-            Assert.assertEquals(1, afterBootstrap.getCreatedCount());
+            Assert.assertEquals(1, afterBootstrap.getAcquiredCount());
             Assert.assertEquals(1, afterBootstrap.getActiveCount());
             Assert.assertEquals(1, afterBootstrap.getLargestPoolSize());
 
             Object second = pool.acquire();
             c.track(second);
             Assert.assertNotSame(first, second);
-            Assert.assertEquals(2, pool.stats().getCreatedCount());
+            Assert.assertEquals(2, pool.stats().getAcquiredCount());
             Assert.assertEquals(2, pool.stats().getActiveCount());
 
             c.release(first);
@@ -360,37 +360,37 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertEquals(2, pool.stats().getIdleCount());
             // 线程本地空闲缓存为 LIFO，后归还的成员优先复用
             Assert.assertSame(second, pool.acquire());
-            Assert.assertEquals(2, pool.stats().getCreatedCount());
+            Assert.assertEquals(2, pool.stats().getAcquiredCount());
         }
     }
 
     @Test
     public void testCoreZeroBootstrapThenFollowsCoreZeroQueueRule() {
         ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.QUEUE_FIRST, 0, 2, 2, 0), simpleFactory());
+                config(MemberAcquirePolicy.QUEUE_FIRST, 0, 2, 2, 0), simpleSource());
         try (Cleanup c = new Cleanup(pool)) {
             Object first = pool.acquire();
             c.track(first);
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
 
             AcquireTask waiter = c.task();
             Assert.assertTrue("core=0 时首个成员之后应进入队列",
                     awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 2000));
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
             Assert.assertFalse(waiter.awaitDone(100));
 
             c.release(first);
             Assert.assertTrue(waiter.awaitDone(2000));
             Assert.assertSame(first, waiter.result.get());
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
         }
     }
 
     @Test
     public void testQueueCapacityZeroNeverQueues() {
-        for (MemberCreationPolicy policy : MemberCreationPolicy.values()) {
+        for (MemberAcquirePolicy policy : MemberAcquirePolicy.values()) {
             ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                    config(policy, 2, 3, 0, 0), simpleFactory());
+                    config(policy, 2, 3, 0, 0), simpleSource());
             try (Cleanup c = new Cleanup(pool)) {
                 Object a = pool.acquire();
                 Object b = pool.acquire();
@@ -402,14 +402,14 @@ public class ConcurrentPoolPolicyTest {
                 Object extra = w1.result.get();
                 Assert.assertNotNull(extra);
                 c.track(extra);
-                Assert.assertEquals(3, pool.stats().getCreatedCount());
+                Assert.assertEquals(3, pool.stats().getAcquiredCount());
                 Assert.assertEquals(0, pool.stats().getWaitQueueSize());
 
                 AcquireTask w2 = c.task();
                 Assert.assertTrue(w2.awaitDone(2000));
                 Assert.assertTrue(w2.error.get() instanceof PoolRejectedException);
                 PoolStats stats = pool.stats();
-                Assert.assertEquals(3, stats.getCreatedCount());
+                Assert.assertEquals(3, stats.getAcquiredCount());
                 Assert.assertEquals(3, stats.getActiveCount());
                 Assert.assertEquals(0, stats.getIdleCount());
                 Assert.assertEquals(0, stats.getWaitQueueSize());
@@ -420,7 +420,7 @@ public class ConcurrentPoolPolicyTest {
     @Test
     public void testUnboundedQueueQueueFirstNeverExceedsCore() {
         ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.QUEUE_FIRST, 2, 5, Integer.MAX_VALUE, 0), simpleFactory());
+                config(MemberAcquirePolicy.QUEUE_FIRST, 2, 5, Integer.MAX_VALUE, 0), simpleSource());
         try (Cleanup c = new Cleanup(pool)) {
             Object a = pool.acquire();
             Object b = pool.acquire();
@@ -430,7 +430,7 @@ public class ConcurrentPoolPolicyTest {
             AcquireTask w1 = c.task();
             AcquireTask w2 = c.task();
             Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 2, 2000));
-            Assert.assertEquals(2, pool.stats().getCreatedCount());
+            Assert.assertEquals(2, pool.stats().getAcquiredCount());
             Assert.assertEquals(2, pool.stats().getPoolSize());
 
             c.release(a);
@@ -441,7 +441,7 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertSame(b, w2.result.get());
 
             PoolStats stats = pool.stats();
-            Assert.assertEquals(2, stats.getCreatedCount());
+            Assert.assertEquals(2, stats.getAcquiredCount());
             Assert.assertEquals(2, stats.getLargestPoolSize());
             Assert.assertEquals(0, stats.getWaitQueueSize());
         }
@@ -450,7 +450,7 @@ public class ConcurrentPoolPolicyTest {
     @Test
     public void testTryAcquireTimeoutReleasesWaitSlotWithoutLosingQueuedWaiter() {
         ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 2, 5000), simpleFactory());
+                config(MemberAcquirePolicy.QUEUE_FIRST, 1, 1, 2, 5000), simpleSource());
         try (Cleanup c = new Cleanup(pool)) {
             Object held = pool.acquire();
             c.track(held);
@@ -467,7 +467,7 @@ public class ConcurrentPoolPolicyTest {
 
             Object again = pool.acquire();
             Assert.assertSame(held, again);
-            Assert.assertEquals("超时不应造成成员丢失或重复创建", 1, pool.stats().getCreatedCount());
+            Assert.assertEquals("超时不应造成成员丢失或重复获取", 1, pool.stats().getAcquiredCount());
             c.release(again);
         }
     }
@@ -475,7 +475,7 @@ public class ConcurrentPoolPolicyTest {
     @Test
     public void testConfiguredAcquireTimeoutThrowsAndReleasesWaitSlot() {
         ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 2, 150), simpleFactory());
+                config(MemberAcquirePolicy.QUEUE_FIRST, 1, 1, 2, 150), simpleSource());
         try (Cleanup c = new Cleanup(pool)) {
             Object held = pool.acquire();
             c.track(held);
@@ -497,7 +497,7 @@ public class ConcurrentPoolPolicyTest {
             c.release(held);
             Object again = pool.acquire();
             Assert.assertSame(held, again);
-            Assert.assertEquals("超时不应造成成员丢失或重复创建", 1, pool.stats().getCreatedCount());
+            Assert.assertEquals("超时不应造成成员丢失或重复获取", 1, pool.stats().getAcquiredCount());
             c.release(again);
         }
     }
@@ -505,7 +505,7 @@ public class ConcurrentPoolPolicyTest {
     @Test
     public void testTryAcquireTimeoutZeroAndNegative() {
         ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 2, 0), simpleFactory());
+                config(MemberAcquirePolicy.QUEUE_FIRST, 1, 1, 2, 0), simpleSource());
         try (Cleanup c = new Cleanup(pool)) {
             try {
                 pool.tryAcquire(-1, TimeUnit.MILLISECONDS);
@@ -524,14 +524,14 @@ public class ConcurrentPoolPolicyTest {
             c.release(held);
             Assert.assertSame("有空闲成员时 0 超时也应立即成功", held, pool.tryAcquire(0, TimeUnit.MILLISECONDS));
             c.release(held);
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
         }
     }
 
     @Test
     public void testInterruptWhileWaitingRestoresFlagAndReleasesWaitSlot() {
         ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 2, 0), simpleFactory());
+                config(MemberAcquirePolicy.QUEUE_FIRST, 1, 1, 2, 0), simpleSource());
         try (Cleanup c = new Cleanup(pool)) {
             Object held = pool.acquire();
             c.track(held);
@@ -562,12 +562,12 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertEquals(1, pool.stats().getPoolSize());
             Assert.assertEquals(1, pool.stats().getActiveCount());
             Assert.assertEquals(0, pool.stats().getIdleCount());
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
 
             c.release(held);
             Object again = pool.acquire();
             Assert.assertSame(held, again);
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
             c.release(again);
         }
     }
@@ -575,7 +575,7 @@ public class ConcurrentPoolPolicyTest {
     @Test
     public void testInterruptResponseHelperOnSaturatedPool() {
         ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 0, 0), simpleFactory());
+                config(MemberAcquirePolicy.QUEUE_FIRST, 1, 1, 0, 0), simpleSource());
         try (Cleanup c = new Cleanup(pool)) {
             Object held = pool.acquire();
             c.track(held);
@@ -593,7 +593,7 @@ public class ConcurrentPoolPolicyTest {
     @Test
     public void testReleaseHandsSameInstanceToQueueHeadInFifoOrder() {
         ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 3, 0), simpleFactory());
+                config(MemberAcquirePolicy.QUEUE_FIRST, 1, 1, 3, 0), simpleSource());
         try (Cleanup c = new Cleanup(pool)) {
             Object member = pool.acquire();
             c.track(member);
@@ -627,14 +627,14 @@ public class ConcurrentPoolPolicyTest {
             c.release(member);
             Assert.assertEquals(1, pool.stats().getIdleCount());
             Assert.assertEquals(0, pool.stats().getActiveCount());
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
         }
     }
 
     @Test
     public void testInvalidReleaseDoesNotChangeStats() {
         ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 0, 0), simpleFactory());
+                config(MemberAcquirePolicy.QUEUE_FIRST, 1, 1, 0, 0), simpleSource());
         try (Cleanup c = new Cleanup(pool)) {
             Object member = pool.acquire();
             c.track(member);
@@ -643,7 +643,7 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertEquals(1, pool.stats().getPoolSize());
             Assert.assertEquals(1, pool.stats().getActiveCount());
             Assert.assertEquals(0, pool.stats().getIdleCount());
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
 
             pool.release(member);
             assertIllegalArgument(() -> pool.release(member));
@@ -651,7 +651,7 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertEquals(1, stats.getPoolSize());
             Assert.assertEquals(0, stats.getActiveCount());
             Assert.assertEquals(1, stats.getIdleCount());
-            Assert.assertEquals(1, stats.getCreatedCount());
+            Assert.assertEquals(1, stats.getAcquiredCount());
             Assert.assertSame(member, pool.acquire());
             c.release(member);
         }
@@ -660,7 +660,7 @@ public class ConcurrentPoolPolicyTest {
     @Test
     public void testStatsConservationAndLargestPoolSizeUnderConcurrency() throws Exception {
         ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.MAX_MEMBER_FIRST, 2, 4, 2, 0), simpleFactory());
+                config(MemberAcquirePolicy.MAX_MEMBER_FIRST, 2, 4, 2, 0), simpleSource());
         try (Cleanup c = new Cleanup(pool)) {
             TestUtils.runConcurrentTest(8, 30, (t, cycle) -> {
                 Object member;
@@ -669,14 +669,14 @@ public class ConcurrentPoolPolicyTest {
                 } catch (PoolRejectedException rejected) {
                     PoolStats s = pool.stats();
                     Assert.assertEquals(s.getPoolSize(), s.getActiveCount() + s.getIdleCount());
-                    Assert.assertTrue(s.getPoolSize() + s.getPendingCreateCount() <= s.getMaximumPoolSize());
+                    Assert.assertTrue(s.getPoolSize() + s.getPendingAcquireCount() <= s.getMaximumPoolSize());
                     return;
                 }
                 try {
                     Assert.assertNotNull(member);
                     PoolStats s = pool.stats();
                     Assert.assertEquals(s.getPoolSize(), s.getActiveCount() + s.getIdleCount());
-                    Assert.assertTrue(s.getPoolSize() + s.getPendingCreateCount() <= s.getMaximumPoolSize());
+                    Assert.assertTrue(s.getPoolSize() + s.getPendingAcquireCount() <= s.getMaximumPoolSize());
                 } finally {
                     pool.release(member);
                 }
@@ -695,24 +695,24 @@ public class ConcurrentPoolPolicyTest {
             PoolStats settled = pool.stats();
             Assert.assertEquals(0, settled.getActiveCount());
             Assert.assertEquals(0, settled.getWaitQueueSize());
-            Assert.assertEquals(0, settled.getPendingCreateCount());
+            Assert.assertEquals(0, settled.getPendingAcquireCount());
             Assert.assertEquals(settled.getPoolSize(), settled.getIdleCount());
-            Assert.assertEquals(settled.getCreatedCount(), settled.getPoolSize());
+            Assert.assertEquals(settled.getAcquiredCount(), settled.getPoolSize());
             Assert.assertTrue(settled.getLargestPoolSize() >= 2);
             Assert.assertTrue(settled.getLargestPoolSize() <= settled.getMaximumPoolSize());
-            Assert.assertEquals(settled.getCreatedCount(), settled.getLargestPoolSize());
+            Assert.assertEquals(settled.getAcquiredCount(), settled.getLargestPoolSize());
         }
         PoolStats afterShutdown = pool.stats();
         Assert.assertEquals(0, afterShutdown.getPoolSize());
         Assert.assertEquals(0, afterShutdown.getIdleCount());
         Assert.assertEquals(0, afterShutdown.getActiveCount());
-        Assert.assertEquals(afterShutdown.getCreatedCount(), afterShutdown.getDestroyedCount());
+        Assert.assertEquals(afterShutdown.getAcquiredCount(), afterShutdown.getReleasedCount());
     }
 
     @Test
-    public void testShutdownRejectsAcquireAndDestroysAllMembers() throws Exception {
+    public void testShutdownRejectsAcquireAndReleasesAllMembers() throws Exception {
         ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.QUEUE_FIRST, 2, 2, 0, 0), simpleFactory());
+                config(MemberAcquirePolicy.QUEUE_FIRST, 2, 2, 0, 0), simpleSource());
         try {
             Assert.assertEquals(2, pool.prestartAllCoreMembers());
             pool.shutdown();
@@ -724,8 +724,8 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertEquals(0, stats.getPoolSize());
             Assert.assertEquals(0, stats.getIdleCount());
             Assert.assertEquals(0, stats.getActiveCount());
-            Assert.assertEquals(2, stats.getCreatedCount());
-            Assert.assertEquals(2, stats.getDestroyedCount());
+            Assert.assertEquals(2, stats.getAcquiredCount());
+            Assert.assertEquals(2, stats.getReleasedCount());
 
             try {
                 pool.acquire();
@@ -742,7 +742,7 @@ public class ConcurrentPoolPolicyTest {
     @Test
     public void testShutdownNowWakesWaiterAndTerminates() throws Exception {
         ConcurrentPool<Object> pool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.QUEUE_FIRST, 1, 1, 2, 0), simpleFactory());
+                config(MemberAcquirePolicy.QUEUE_FIRST, 1, 1, 2, 0), simpleSource());
         try (Cleanup c = new Cleanup(pool)) {
             Object held = pool.acquire();
             c.track(held);
@@ -761,7 +761,7 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertEquals(0, stats.getPoolSize());
             Assert.assertEquals(0, stats.getIdleCount());
             Assert.assertEquals(0, stats.getActiveCount());
-            Assert.assertEquals(stats.getCreatedCount(), stats.getDestroyedCount());
+            Assert.assertEquals(stats.getAcquiredCount(), stats.getReleasedCount());
         }
     }
 
@@ -769,11 +769,11 @@ public class ConcurrentPoolPolicyTest {
     public void testCloseAutoCloseableShutsDownPool() throws Exception {
         ConcurrentPool<Object> pool;
         try (ConcurrentPool<Object> autoPool = new ConcurrentPool<>(
-                config(MemberCreationPolicy.QUEUE_FIRST, 2, 2, 0, 0), simpleFactory())) {
+                config(MemberAcquirePolicy.QUEUE_FIRST, 2, 2, 0, 0), simpleSource())) {
             pool = autoPool;
             Object first = autoPool.acquire();
             Object second = autoPool.acquire();
-            Assert.assertEquals(2, autoPool.stats().getCreatedCount());
+            Assert.assertEquals(2, autoPool.stats().getAcquiredCount());
             autoPool.release(first);
             autoPool.release(second);
             Assert.assertEquals(2, autoPool.stats().getIdleCount());
@@ -783,8 +783,8 @@ public class ConcurrentPoolPolicyTest {
         Assert.assertEquals(0, pool.stats().getPoolSize());
         Assert.assertEquals(0, pool.stats().getIdleCount());
         Assert.assertEquals(0, pool.stats().getActiveCount());
-        Assert.assertEquals(2, pool.stats().getCreatedCount());
-        Assert.assertEquals(2, pool.stats().getDestroyedCount());
+        Assert.assertEquals(2, pool.stats().getAcquiredCount());
+        Assert.assertEquals(2, pool.stats().getReleasedCount());
     }
 
     private static void assertIllegalArgument(Runnable action) {

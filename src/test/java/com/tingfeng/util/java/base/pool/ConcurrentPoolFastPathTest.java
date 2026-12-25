@@ -33,9 +33,9 @@ public class ConcurrentPoolFastPathTest {
 
     @Test
     public void testConstructorAcceptsFullConfigs() {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
-                fixedConfig(1, 2, 0, 0), factory)) {
+                fixedConfig(1, 2, 0, 0), source)) {
             PoolStats s = pool.stats();
             Assert.assertEquals(1, s.getCorePoolSize());
             Assert.assertEquals(2, s.getMaximumPoolSize());
@@ -46,41 +46,41 @@ public class ConcurrentPoolFastPathTest {
         try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
                 PoolConfig.builder().corePoolSize(1).maximumPoolSize(1)
                         .keepAlive(0, TimeUnit.MILLISECONDS)
-                        .maxLifetime(50, TimeUnit.MILLISECONDS).build(), factory)) {
+                        .maxLifetime(50, TimeUnit.MILLISECONDS).build(), source)) {
             Assert.assertEquals(0, pool.stats().getPoolSize());
         }
         try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
                 PoolConfig.builder().corePoolSize(1).maximumPoolSize(1)
                         .keepAlive(50, TimeUnit.MILLISECONDS)
-                        .allowCoreMemberTimeout(true).build(), factory)) {
+                        .allowCoreMemberTimeout(true).build(), source)) {
             Assert.assertFalse(pool.isShutdown());
         }
-        Assert.assertEquals(0, factory.createdIds.size());
+        Assert.assertEquals(0, source.acquiredIds.size());
     }
 
     // ==================== 预设池与预启动 ====================
 
     @Test
-    public void testLazyFixedPresetLazyCreateReuseCapAndStats() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+    public void testLazyFixedPresetLazyAcquireReuseCapAndStats() throws Exception {
+        TrackingSource source = new TrackingSource();
         Set<Long> before = maintenanceThreadIds();
-        try (Pool<TrackedMember> pool = Pools.newLazyFixedPool(2, factory)) {
-            Assert.assertEquals("延迟固定池应懒创建", 0, factory.createdIds.size());
+        try (Pool<TrackedMember> pool = Pools.newLazyFixedPool(2, source)) {
+            Assert.assertEquals("延迟固定池应懒获取", 0, source.acquiredIds.size());
             PoolStats initial = pool.stats();
             Assert.assertEquals(2, initial.getCorePoolSize());
             Assert.assertEquals(2, initial.getMaximumPoolSize());
             Assert.assertEquals(0, initial.getPoolSize());
-            Assert.assertEquals(0, initial.getCreatedCount());
+            Assert.assertEquals(0, initial.getAcquiredCount());
             Assert.assertEquals(0, initial.getLargestPoolSize());
 
             TrackedMember m1 = pool.acquire();
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
             pool.release(m1);
             Assert.assertSame("应复用同一实例", m1, pool.acquire());
 
             TrackedMember m2 = pool.acquire();
             Assert.assertNotSame(m1, m2);
-            Assert.assertEquals(2, pool.stats().getCreatedCount());
+            Assert.assertEquals(2, pool.stats().getAcquiredCount());
             Assert.assertNull("延迟固定池上限 2 时 tryAcquire 超时应返回 null",
                     pool.tryAcquire(40, TimeUnit.MILLISECONDS));
             pool.release(m1);
@@ -91,29 +91,29 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertEquals(2, settled.getIdleCount());
             Assert.assertEquals(0, settled.getActiveCount());
             Assert.assertEquals(0, settled.getWaitQueueSize());
-            Assert.assertEquals(2, settled.getCreatedCount());
+            Assert.assertEquals(2, settled.getAcquiredCount());
             Assert.assertEquals(2, settled.getLargestPoolSize());
             Assert.assertEquals(settled.getPoolSize(), settled.getActiveCount() + settled.getIdleCount());
             assertStatsNonNegative(settled);
             Assert.assertNull("延迟固定池预设不应启动维护线程", findNewMaintenanceThread(before));
         }
-        Assert.assertEquals(2, factory.destroyedIds.size());
-        Assert.assertEquals(factory.createdIds, factory.destroyedIds);
+        Assert.assertEquals(2, source.releasedIds.size());
+        Assert.assertEquals(source.acquiredIds, source.releasedIds);
     }
 
     @Test
     public void testFixedPresetPrestartsAllIdleReuseAndCap() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         Set<Long> before = maintenanceThreadIds();
-        try (Pool<TrackedMember> pool = Pools.newFixedPool(3, factory)) {
+        try (Pool<TrackedMember> pool = Pools.newFixedPool(3, source)) {
             waitUntil(() -> pool.stats().getPoolSize() == 3
                             && pool.stats().getIdleCount() == 3
-                            && factory.createdIds.size() == 3,
-                    1000, "fixed 池应预创建全部成员且均为 idle");
+                            && source.acquiredIds.size() == 3,
+                    1000, "fixed 池应预获取全部成员且均为 idle");
             PoolStats initial = pool.stats();
             Assert.assertEquals(3, initial.getCorePoolSize());
             Assert.assertEquals(3, initial.getMaximumPoolSize());
-            Assert.assertEquals(3, initial.getCreatedCount());
+            Assert.assertEquals(3, initial.getAcquiredCount());
             Assert.assertEquals(3, initial.getLargestPoolSize());
 
             TrackedMember m1 = pool.acquire();
@@ -128,33 +128,33 @@ public class ConcurrentPoolFastPathTest {
             pool.release(m2);
             pool.release(m3);
 
-            Assert.assertEquals("应复用预创建成员", 3, factory.createdIds.size());
+            Assert.assertEquals("应复用预获取成员", 3, source.acquiredIds.size());
             Assert.assertEquals(3, pool.stats().getIdleCount());
             Assert.assertEquals(3, pool.stats().getPoolSize());
             TrackedMember reused = pool.acquire();
             Assert.assertTrue("再次借用应命中已有实例", distinct.contains(reused));
             pool.release(reused);
-            Assert.assertEquals(3, pool.stats().getCreatedCount());
+            Assert.assertEquals(3, pool.stats().getAcquiredCount());
             Assert.assertNull("fixed 预设不应启动维护线程", findNewMaintenanceThread(before));
             assertStatsNonNegative(pool.stats());
         }
-        Assert.assertEquals(3, factory.destroyedIds.size());
-        Assert.assertEquals(factory.createdIds, factory.destroyedIds);
+        Assert.assertEquals(3, source.releasedIds.size());
+        Assert.assertEquals(source.acquiredIds, source.releasedIds);
     }
 
     @Test
     public void testPrestartCoreMemberAndAllCoreMembers() {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
-                fixedConfig(3, 3, 0, 0), factory)) {
-            Assert.assertTrue("prestartCoreMember 应创建一个成员", pool.prestartCoreMember());
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+                fixedConfig(3, 3, 0, 0), source)) {
+            Assert.assertTrue("prestartCoreMember 应获取一个成员", pool.prestartCoreMember());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
             Assert.assertEquals(1, pool.stats().getIdleCount());
 
             Assert.assertEquals("prestartAllCoreMembers 应补齐剩余成员", 2,
                     pool.prestartAllCoreMembers());
             PoolStats s = pool.stats();
-            Assert.assertEquals(3, s.getCreatedCount());
+            Assert.assertEquals(3, s.getAcquiredCount());
             Assert.assertEquals(3, s.getIdleCount());
             Assert.assertEquals(3, s.getPoolSize());
             Assert.assertEquals(3, s.getLargestPoolSize());
@@ -163,35 +163,35 @@ public class ConcurrentPoolFastPathTest {
             TrackedMember m2 = pool.acquire();
             TrackedMember m3 = pool.acquire();
             Assert.assertEquals(3, new HashSet<>(Arrays.asList(m1, m2, m3)).size());
-            Assert.assertEquals(3, pool.stats().getCreatedCount());
+            Assert.assertEquals(3, pool.stats().getAcquiredCount());
             pool.release(m1);
             pool.release(m2);
             pool.release(m3);
         }
-        Assert.assertEquals(3, factory.createdIds.size());
-        Assert.assertEquals(factory.createdIds, factory.destroyedIds);
+        Assert.assertEquals(3, source.acquiredIds.size());
+        Assert.assertEquals(source.acquiredIds, source.releasedIds);
     }
 
     @Test
-    public void testPrestartCreateFailureGrantsWaiter() throws Exception {
-        AtomicBoolean firstCreateStarted = new AtomicBoolean(false);
-        CountDownLatch createEntered = new CountDownLatch(1);
-        CountDownLatch releaseCreate = new CountDownLatch(1);
-        TrackingFactory factory = new TrackingFactory() {
+    public void testPrestartAcquireFailureGrantsWaiter() throws Exception {
+        AtomicBoolean firstAcquireStarted = new AtomicBoolean(false);
+        CountDownLatch acquireEntered = new CountDownLatch(1);
+        CountDownLatch releaseAcquire = new CountDownLatch(1);
+        TrackingSource source = new TrackingSource() {
             @Override
             public TrackedMember acquire() throws Exception {
-                if (firstCreateStarted.compareAndSet(false, true)) {
-                    createEntered.countDown();
-                    if (!releaseCreate.await(2, TimeUnit.SECONDS)) {
-                        throw new IOException("create gate timeout");
+                if (firstAcquireStarted.compareAndSet(false, true)) {
+                    acquireEntered.countDown();
+                    if (!releaseAcquire.await(2, TimeUnit.SECONDS)) {
+                        throw new IOException("acquire gate timeout");
                     }
-                    throw new IOException("first create failed");
+                    throw new IOException("first acquire failed");
                 }
                 return super.acquire();
             }
         };
         ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
-                fixedConfig(1, 1, 2, 0), factory);
+                fixedConfig(1, 1, 2, 0), source);
         AtomicBoolean prestartResult = new AtomicBoolean(false);
         AtomicReference<Throwable> prestartError = new AtomicReference<>();
         CountDownLatch prestartDone = new CountDownLatch(1);
@@ -221,27 +221,27 @@ public class ConcurrentPoolFastPathTest {
         boolean released = false;
         producer.start();
         try {
-            Assert.assertTrue("首次 create 应已进入阻塞", awaitLatch(createEntered, 1000));
+            Assert.assertTrue("首次 acquire 应已进入阻塞", awaitLatch(acquireEntered, 1000));
             waiter.start();
             Assert.assertTrue("等待者应进入队列",
                     waitUntil(() -> pool.stats().getWaitQueueSize() == 1, 1000, "等待者应入队"));
 
-            releaseCreate.countDown();
+            releaseAcquire.countDown();
             Assert.assertTrue("prestart 线程应尽快结束", awaitLatch(prestartDone, 1500));
-            Assert.assertFalse("prestart 未成功创建成员", prestartResult.get());
+            Assert.assertFalse("prestart 未成功获取成员", prestartResult.get());
             Assert.assertTrue("prestart 失败应抛 PoolException",
                     prestartError.get() instanceof PoolException);
             Assert.assertTrue("PoolException 应包装 IOException",
                     prestartError.get().getCause() instanceof IOException);
-            Assert.assertEquals("first create failed", prestartError.get().getCause().getMessage());
+            Assert.assertEquals("first acquire failed", prestartError.get().getCause().getMessage());
 
-            Assert.assertTrue("等待者应被授权创建并成功返回", awaitLatch(waiterDone, 1500));
+            Assert.assertTrue("等待者应被授权获取并成功返回", awaitLatch(waiterDone, 1500));
             Assert.assertNull("等待者不应异常", waiterError.get());
-            Assert.assertNotNull("等待者应拿到第二次创建的成员", waiterMember.get());
+            Assert.assertNotNull("等待者应拿到第二次获取的成员", waiterMember.get());
             PoolStats stats = pool.stats();
             Assert.assertEquals(0, stats.getWaitQueueSize());
-            Assert.assertEquals(0, stats.getPendingCreateCount());
-            Assert.assertEquals(1, stats.getCreatedCount());
+            Assert.assertEquals(0, stats.getPendingAcquireCount());
+            Assert.assertEquals(1, stats.getAcquiredCount());
             Assert.assertEquals(1, stats.getActiveCount());
             Assert.assertEquals(0, stats.getIdleCount());
 
@@ -250,10 +250,10 @@ public class ConcurrentPoolFastPathTest {
             PoolStats afterRelease = pool.stats();
             Assert.assertEquals(1, afterRelease.getIdleCount());
             Assert.assertEquals(0, afterRelease.getActiveCount());
-            Assert.assertEquals(1, afterRelease.getCreatedCount());
-            Assert.assertEquals(0, afterRelease.getPendingCreateCount());
+            Assert.assertEquals(1, afterRelease.getAcquiredCount());
+            Assert.assertEquals(0, afterRelease.getPendingAcquireCount());
         } finally {
-            releaseCreate.countDown();
+            releaseAcquire.countDown();
             TrackedMember wm = waiterMember.get();
             if (!released && wm != null) {
                 try {
@@ -267,47 +267,47 @@ public class ConcurrentPoolFastPathTest {
             pool.shutdownNow();
             Assert.assertTrue(pool.awaitTermination(2000, TimeUnit.MILLISECONDS));
         }
-        Assert.assertEquals(factory.createdIds, factory.destroyedIds);
+        Assert.assertEquals(source.acquiredIds, source.releasedIds);
     }
 
     // ==================== 工厂钩子与异常隔离 ====================
 
     @Test
-    public void testHookOrderForCreateReuseAndRelease() {
-        RecordingFactory factory = new RecordingFactory();
+    public void testHookOrderForAcquireReuseAndRelease() {
+        RecordingSource source = new RecordingSource();
         try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
-                fixedConfig(1, 1, 0, 0), factory)) {
+                fixedConfig(1, 1, 0, 0), source)) {
             Integer first = pool.acquire();
             Assert.assertEquals(Integer.valueOf(1), first);
-            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1");
+            assertEvents(source, "acquire:1", "beforeAcquire:1", "afterAcquire:1");
 
             pool.release(first);
-            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
+            assertEvents(source, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "afterRelease:1");
 
             Integer second = pool.acquire();
             Assert.assertSame(first, second);
-            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
+            assertEvents(source, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "afterRelease:1",
                     "beforeAcquire:1", "afterAcquire:1");
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
 
             pool.release(second);
-            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
+            assertEvents(source, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "afterRelease:1",
                     "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "afterRelease:1");
         }
-        assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
+        assertEvents(source, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                 "beforeRelease:1", "afterRelease:1",
                 "beforeAcquire:1", "afterAcquire:1",
                 "beforeRelease:1", "afterRelease:1", "release:1");
     }
 
     @Test
-    public void testBeforeAcquireFalseOnIdleDestroysAndCreatesNew() {
+    public void testBeforeAcquireFalseOnIdleReleasesAndAcquiresNew() {
         AtomicInteger checks = new AtomicInteger();
-        RecordingFactory factory = new RecordingFactory() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public boolean beforeAcquire(Integer member) throws Exception {
                 super.beforeAcquire(member);
@@ -315,19 +315,19 @@ public class ConcurrentPoolFastPathTest {
             }
         };
         try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
-                fixedConfig(1, 1, 0, 0), factory)) {
+                fixedConfig(1, 1, 0, 0), source)) {
             Integer first = pool.acquire();
             pool.release(first);
 
             Integer second = pool.acquire();
             Assert.assertEquals(Integer.valueOf(2), second);
             Assert.assertNotSame(first, second);
-            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
+            assertEvents(source, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "afterRelease:1",
                     "beforeAcquire:1", "release:1", "acquire:2", "beforeAcquire:2", "afterAcquire:2");
             PoolStats s = pool.stats();
-            Assert.assertEquals(2, s.getCreatedCount());
-            Assert.assertEquals(1, s.getDestroyedCount());
+            Assert.assertEquals(2, s.getAcquiredCount());
+            Assert.assertEquals(1, s.getReleasedCount());
             Assert.assertEquals(1, s.getActiveCount());
             Assert.assertEquals(0, s.getIdleCount());
             pool.release(second);
@@ -335,9 +335,9 @@ public class ConcurrentPoolFastPathTest {
     }
 
     @Test
-    public void testBeforeAcquireThrowsOnIdleDestroysAndCreatesNew() {
+    public void testBeforeAcquireThrowsOnIdleReleasesAndAcquiresNew() {
         AtomicInteger checks = new AtomicInteger();
-        RecordingFactory factory = new RecordingFactory() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public boolean beforeAcquire(Integer member) throws Exception {
                 super.beforeAcquire(member);
@@ -348,24 +348,24 @@ public class ConcurrentPoolFastPathTest {
             }
         };
         try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
-                fixedConfig(1, 1, 0, 0), factory)) {
+                fixedConfig(1, 1, 0, 0), source)) {
             Integer first = pool.acquire();
             pool.release(first);
 
             Integer second = pool.acquire();
             Assert.assertEquals(Integer.valueOf(2), second);
-            Assert.assertTrue(factory.events.contains("release:1"));
-            Assert.assertTrue(factory.events.indexOf("release:1") < factory.events.indexOf("acquire:2"));
-            Assert.assertEquals(2, pool.stats().getCreatedCount());
-            Assert.assertEquals(1, pool.stats().getDestroyedCount());
+            Assert.assertTrue(source.events.contains("release:1"));
+            Assert.assertTrue(source.events.indexOf("release:1") < source.events.indexOf("acquire:2"));
+            Assert.assertEquals(2, pool.stats().getAcquiredCount());
+            Assert.assertEquals(1, pool.stats().getReleasedCount());
             pool.release(second);
         }
     }
 
     @Test
-    public void testBeforeAcquireFalseOnNewDestroysAndThrowsWithoutLoop() {
+    public void testBeforeAcquireFalseOnNewReleasesAndThrowsWithoutLoop() {
         AtomicBoolean reject = new AtomicBoolean(true);
-        RecordingFactory factory = new RecordingFactory() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public boolean beforeAcquire(Integer member) throws Exception {
                 super.beforeAcquire(member);
@@ -373,7 +373,7 @@ public class ConcurrentPoolFastPathTest {
             }
         };
         try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
-                fixedConfig(1, 1, 0, 0), factory)) {
+                fixedConfig(1, 1, 0, 0), source)) {
             AtomicReference<Throwable> caught = new AtomicReference<>();
             TimedResult<String> outcome = TestUtils.runWithTimeout(() -> {
                 try {
@@ -387,10 +387,10 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertFalse("不应挂起循环重试", outcome.isTimedOut());
             Assert.assertEquals("thrown", outcome.getResult());
             Assert.assertTrue(caught.get() instanceof PoolException);
-            assertEvents(factory, "acquire:1", "beforeAcquire:1", "release:1");
+            assertEvents(source, "acquire:1", "beforeAcquire:1", "release:1");
             PoolStats afterFailure = pool.stats();
-            Assert.assertEquals(1, afterFailure.getCreatedCount());
-            Assert.assertEquals(1, afterFailure.getDestroyedCount());
+            Assert.assertEquals(1, afterFailure.getAcquiredCount());
+            Assert.assertEquals(1, afterFailure.getReleasedCount());
             Assert.assertEquals(0, afterFailure.getPoolSize());
             Assert.assertEquals(0, afterFailure.getActiveCount());
             Assert.assertEquals(0, afterFailure.getIdleCount());
@@ -403,9 +403,9 @@ public class ConcurrentPoolFastPathTest {
     }
 
     @Test
-    public void testBeforeAcquireThrowsOnNewDestroysAndThrowsPoolException() {
+    public void testBeforeAcquireThrowsOnNewReleasesAndThrowsPoolException() {
         AtomicBoolean reject = new AtomicBoolean(true);
-        RecordingFactory factory = new RecordingFactory() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public boolean beforeAcquire(Integer member) throws Exception {
                 super.beforeAcquire(member);
@@ -416,7 +416,7 @@ public class ConcurrentPoolFastPathTest {
             }
         };
         try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
-                fixedConfig(1, 1, 0, 0), factory)) {
+                fixedConfig(1, 1, 0, 0), source)) {
             AtomicReference<Throwable> caught = new AtomicReference<>();
             TimedResult<String> outcome = TestUtils.runWithTimeout(() -> {
                 try {
@@ -430,8 +430,8 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertFalse(outcome.isTimedOut());
             Assert.assertEquals("thrown", outcome.getResult());
             Assert.assertTrue(caught.get() instanceof PoolException);
-            Assert.assertEquals("release:1", factory.events.get(factory.events.size() - 1));
-            Assert.assertEquals(1, pool.stats().getDestroyedCount());
+            Assert.assertEquals("release:1", source.events.get(source.events.size() - 1));
+            Assert.assertEquals(1, pool.stats().getReleasedCount());
             Assert.assertEquals(0, pool.stats().getPoolSize());
 
             reject.set(false);
@@ -442,8 +442,8 @@ public class ConcurrentPoolFastPathTest {
     }
 
     @Test
-    public void testBeforeReleaseFalseDestroysMemberWithoutThrowing() {
-        RecordingFactory factory = new RecordingFactory() {
+    public void testBeforeReleaseFalseReleasesMemberWithoutThrowing() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public boolean beforeRelease(Integer member) throws Exception {
                 super.beforeRelease(member);
@@ -451,16 +451,16 @@ public class ConcurrentPoolFastPathTest {
             }
         };
         try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
-                fixedConfig(1, 1, 0, 0), factory)) {
+                fixedConfig(1, 1, 0, 0), source)) {
             Integer first = pool.acquire();
             pool.release(first);
-            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
+            assertEvents(source, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "release:1", "afterRelease:1");
             PoolStats s = pool.stats();
             Assert.assertEquals(0, s.getPoolSize());
             Assert.assertEquals(0, s.getIdleCount());
-            Assert.assertEquals(1, s.getCreatedCount());
-            Assert.assertEquals(1, s.getDestroyedCount());
+            Assert.assertEquals(1, s.getAcquiredCount());
+            Assert.assertEquals(1, s.getReleasedCount());
 
             Integer second = pool.acquire();
             Assert.assertEquals(Integer.valueOf(2), second);
@@ -470,8 +470,8 @@ public class ConcurrentPoolFastPathTest {
     }
 
     @Test
-    public void testBeforeReleaseThrowsDestroysMemberWithoutThrowing() {
-        RecordingFactory factory = new RecordingFactory() {
+    public void testBeforeReleaseThrowsReleasesMemberWithoutThrowing() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public boolean beforeRelease(Integer member) throws Exception {
                 super.beforeRelease(member);
@@ -482,10 +482,10 @@ public class ConcurrentPoolFastPathTest {
             }
         };
         try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
-                fixedConfig(1, 1, 0, 0), factory)) {
+                fixedConfig(1, 1, 0, 0), source)) {
             Integer first = pool.acquire();
             pool.release(first);
-            assertEvents(factory, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
+            assertEvents(source, "acquire:1", "beforeAcquire:1", "afterAcquire:1",
                     "beforeRelease:1", "release:1", "afterRelease:1");
             Assert.assertEquals(0, pool.stats().getPoolSize());
 
@@ -498,7 +498,7 @@ public class ConcurrentPoolFastPathTest {
 
     @Test
     public void testAfterAcquireAndAfterReleaseExceptionsAreIsolated() {
-        RecordingFactory factory = new RecordingFactory() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public void afterAcquire(Integer member) {
                 super.afterAcquire(member);
@@ -512,7 +512,7 @@ public class ConcurrentPoolFastPathTest {
             }
         };
         try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
-                fixedConfig(1, 1, 0, 0), factory)) {
+                fixedConfig(1, 1, 0, 0), source)) {
             Integer first = pool.acquire();
             Assert.assertEquals(Integer.valueOf(1), first);
             pool.release(first);
@@ -521,25 +521,25 @@ public class ConcurrentPoolFastPathTest {
 
             Integer second = pool.acquire();
             Assert.assertSame(first, second);
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
             pool.release(second);
         }
     }
 
     @Test
-    public void testCreateFailurePreservesCauseAndSubsequentCreateSucceeds() {
+    public void testAcquireFailurePreservesCauseAndSubsequentAcquireSucceeds() {
         AtomicBoolean failOnce = new AtomicBoolean(true);
-        RecordingFactory factory = new RecordingFactory() {
+        RecordingSource source = new RecordingSource() {
             @Override
             public Integer acquire() throws Exception {
                 if (failOnce.compareAndSet(true, false)) {
-                    throw new IOException("create failed");
+                    throw new IOException("acquire failed");
                 }
                 return super.acquire();
             }
         };
         try (ConcurrentPool<Integer> pool = new ConcurrentPool<>(
-                fixedConfig(1, 1, 0, 0), factory)) {
+                fixedConfig(1, 1, 0, 0), source)) {
             AtomicReference<Throwable> caught = new AtomicReference<>();
             TimedResult<String> outcome = TestUtils.runWithTimeout(() -> {
                 try {
@@ -554,9 +554,9 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertEquals("thrown", outcome.getResult());
             Assert.assertTrue(caught.get() instanceof PoolException);
             Assert.assertTrue("应保留原始 cause", caught.get().getCause() instanceof IOException);
-            Assert.assertEquals("create failed", caught.get().getCause().getMessage());
+            Assert.assertEquals("acquire failed", caught.get().getCause().getMessage());
             PoolStats afterFailure = pool.stats();
-            Assert.assertEquals(0, afterFailure.getCreatedCount());
+            Assert.assertEquals(0, afterFailure.getAcquiredCount());
             Assert.assertEquals(0, afterFailure.getPoolSize());
             Assert.assertEquals(0, afterFailure.getActiveCount());
             Assert.assertEquals(0, afterFailure.getIdleCount());
@@ -564,18 +564,18 @@ public class ConcurrentPoolFastPathTest {
             Integer member = pool.acquire();
             Assert.assertEquals(Integer.valueOf(1), member);
             pool.release(member);
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
         }
     }
 
     @Test
-    public void testDestroyFailureIsolatedAndShutdownContinues() throws Exception {
-        RecordingFactory factory = new RecordingFactory() {
+    public void testReleaseFailureIsolatedAndShutdownContinues() throws Exception {
+        RecordingSource source = new RecordingSource() {
             @Override
             public void release(Integer member) throws Exception {
                 super.release(member);
                 if (member.intValue() == 1) {
-                    throw new IllegalStateException("destroy failed");
+                    throw new IllegalStateException("release failed");
                 }
             }
 
@@ -586,24 +586,24 @@ public class ConcurrentPoolFastPathTest {
             }
         };
         ConcurrentPool<Integer> pool = new ConcurrentPool<>(
-                fixedConfig(2, 2, 0, 0), factory);
+                fixedConfig(2, 2, 0, 0), source);
         try {
             Integer first = pool.acquire();
             Integer second = pool.acquire();
             pool.release(first);
-            Assert.assertTrue(factory.events.contains("release:1"));
+            Assert.assertTrue(source.events.contains("release:1"));
             pool.release(second);
 
             pool.shutdownNow();
-            Assert.assertTrue("destroy 异常不应阻止终止",
+            Assert.assertTrue("release 异常不应阻止终止",
                     pool.awaitTermination(1500, TimeUnit.MILLISECONDS));
             Assert.assertTrue(pool.isTerminated());
-            Assert.assertTrue(factory.events.contains("release:2"));
+            Assert.assertTrue(source.events.contains("release:2"));
             PoolStats stats = pool.stats();
             Assert.assertEquals(0, stats.getPoolSize());
             Assert.assertEquals(0, stats.getActiveCount());
             Assert.assertEquals(0, stats.getIdleCount());
-            Assert.assertEquals(stats.getCreatedCount(), stats.getDestroyedCount());
+            Assert.assertEquals(stats.getAcquiredCount(), stats.getReleasedCount());
         } finally {
             pool.shutdownNow();
             Assert.assertTrue(pool.awaitTermination(1500, TimeUnit.MILLISECONDS));
@@ -614,9 +614,9 @@ public class ConcurrentPoolFastPathTest {
 
     @Test
     public void testWaiterReceivesReleasedInstanceInFifoOrder() {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentPool<>(
-                fixedConfig(1, 1, 2, 0), factory))) {
+                fixedConfig(1, 1, 2, 0), source))) {
             Pool<TrackedMember> pool = c.pool;
             TrackedMember held = pool.acquire();
             c.track(held);
@@ -644,15 +644,15 @@ public class ConcurrentPoolFastPathTest {
             pool.release(held);
             Assert.assertEquals(1, pool.stats().getIdleCount());
             Assert.assertEquals(0, pool.stats().getActiveCount());
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
         }
     }
 
     @Test
     public void testTryAcquireTimeoutAndConfiguredAcquireTimeoutClearWaitSlot() {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
-                fixedConfig(1, 1, 2, 80), factory)) {
+                fixedConfig(1, 1, 2, 80), source)) {
             TrackedMember held = pool.acquire();
             TimedResult<TrackedMember> tried = TestUtils.runWithTimeout(
                     () -> pool.tryAcquire(40, TimeUnit.MILLISECONDS), 1500);
@@ -676,17 +676,17 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertEquals("超时后等待位应清零", 0, pool.stats().getWaitQueueSize());
 
             pool.release(held);
-            Assert.assertSame("超时不应造成成员丢失或重复创建", held, pool.acquire());
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertSame("超时不应造成成员丢失或重复获取", held, pool.acquire());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
             pool.release(held);
         }
     }
 
     @Test
     public void testTimeoutDoesNotDisturbAlreadyQueuedWaiter() {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentPool<>(
-                fixedConfig(1, 1, 2, 0), factory))) {
+                fixedConfig(1, 1, 2, 0), source))) {
             Pool<TrackedMember> pool = c.pool;
             TrackedMember held = pool.acquire();
             c.track(held);
@@ -702,15 +702,15 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertNull(waiter.error.get());
             Assert.assertSame(held, waiter.member.get());
             Assert.assertEquals(0, pool.stats().getWaitQueueSize());
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
         }
     }
 
     @Test
     public void testInterruptWhileWaitingRestoresFlagAndClearsQueue() {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentPool<>(
-                fixedConfig(1, 1, 2, 0), factory))) {
+                fixedConfig(1, 1, 2, 0), source))) {
             Pool<TrackedMember> pool = c.pool;
             TrackedMember held = pool.acquire();
             c.track(held);
@@ -725,20 +725,20 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertTrue("应恢复中断标记", waiter.interrupted.get());
             Assert.assertEquals(0, pool.stats().getWaitQueueSize());
             Assert.assertEquals(1, pool.stats().getActiveCount());
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
 
             pool.release(held);
             Assert.assertSame(held, pool.acquire());
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
             pool.release(held);
         }
     }
 
     @Test
     public void testBoundedWaitQueueFullRejectsAcquire() {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentPool<>(
-                fixedConfig(1, 1, 1, 0), factory))) {
+                fixedConfig(1, 1, 1, 0), source))) {
             Pool<TrackedMember> pool = c.pool;
             TrackedMember held = pool.acquire();
             c.track(held);
@@ -760,7 +760,7 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertTrue(caught.get() instanceof PoolRejectedException);
             Assert.assertEquals(1, pool.stats().getWaitQueueSize());
             Assert.assertEquals(1, pool.stats().getActiveCount());
-            Assert.assertEquals(1, pool.stats().getCreatedCount());
+            Assert.assertEquals(1, pool.stats().getAcquiredCount());
 
             pool.release(held);
             Assert.assertTrue(waiter.awaitDone(1500));
@@ -773,9 +773,9 @@ public class ConcurrentPoolFastPathTest {
 
     @Test
     public void testGracefulShutdownServesExistingWaiterThenTerminates() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentPool<>(
-                fixedConfig(1, 1, 2, 0), factory))) {
+                fixedConfig(1, 1, 2, 0), source))) {
             Pool<TrackedMember> pool = c.pool;
             TrackedMember held = pool.acquire();
             c.track(held);
@@ -800,22 +800,22 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertEquals(0, s.getPoolSize());
             Assert.assertEquals(0, s.getActiveCount());
             Assert.assertEquals(0, s.getIdleCount());
-            Assert.assertEquals(1, s.getCreatedCount());
-            Assert.assertEquals(1, s.getDestroyedCount());
-            Assert.assertEquals(factory.createdIds, factory.destroyedIds);
+            Assert.assertEquals(1, s.getAcquiredCount());
+            Assert.assertEquals(1, s.getReleasedCount());
+            Assert.assertEquals(source.acquiredIds, source.releasedIds);
         }
     }
 
     @Test
     public void testShutdownFailsUnservableWaiterWhenReturnedMemberRejected() throws Exception {
-        TrackingFactory factory = new TrackingFactory() {
+        TrackingSource source = new TrackingSource() {
             @Override
             public boolean beforeRelease(TrackedMember member) {
                 return false;
             }
         };
         try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentPool<>(
-                fixedConfig(1, 1, 2, 0), factory))) {
+                fixedConfig(1, 1, 2, 0), source))) {
             Pool<TrackedMember> pool = c.pool;
             TrackedMember held = pool.acquire();
             c.track(held);
@@ -831,23 +831,23 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertTrue("等待者释放等待位后池应终止",
                     pool.awaitTermination(1500, TimeUnit.MILLISECONDS));
             Assert.assertTrue(pool.isTerminated());
-            Assert.assertTrue("被拒绝成员应被销毁", held.isDestroyed());
+            Assert.assertTrue("被拒绝成员应被释放", held.isReleased());
             PoolStats s = pool.stats();
             Assert.assertEquals(0, s.getPoolSize());
             Assert.assertEquals(0, s.getActiveCount());
             Assert.assertEquals(0, s.getIdleCount());
             Assert.assertEquals(0, s.getWaitQueueSize());
-            Assert.assertEquals(1, s.getCreatedCount());
-            Assert.assertEquals(1, s.getDestroyedCount());
-            Assert.assertEquals(factory.createdIds, factory.destroyedIds);
+            Assert.assertEquals(1, s.getAcquiredCount());
+            Assert.assertEquals(1, s.getReleasedCount());
+            Assert.assertEquals(source.acquiredIds, source.releasedIds);
         }
     }
 
     @Test
-    public void testShutdownNowFailsWaiterAndDestroysActiveOnRelease() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+    public void testShutdownNowFailsWaiterAndReleasesActiveOnRelease() throws Exception {
+        TrackingSource source = new TrackingSource();
         try (Cleanup<TrackedMember> c = new Cleanup<>(new ConcurrentPool<>(
-                fixedConfig(1, 1, 2, 0), factory))) {
+                fixedConfig(1, 1, 2, 0), source))) {
             Pool<TrackedMember> pool = c.pool;
             TrackedMember active = pool.acquire();
             c.track(active);
@@ -857,12 +857,12 @@ public class ConcurrentPoolFastPathTest {
             pool.shutdownNow();
             Assert.assertTrue("shutdownNow 应立即失败等待者", waiter.awaitDone(1000));
             Assert.assertTrue(waiter.error.get() instanceof PoolShutdownException);
-            Assert.assertFalse("借出成员不应被强行销毁", active.isDestroyed());
-            Assert.assertEquals(0, pool.stats().getDestroyedCount());
+            Assert.assertFalse("借出成员不应被强行释放", active.isReleased());
+            Assert.assertEquals(0, pool.stats().getReleasedCount());
             assertShutdownRejected(pool);
 
             pool.release(active);
-            Assert.assertTrue("借出成员归还时应被销毁", active.isDestroyed());
+            Assert.assertTrue("借出成员归还时应被释放", active.isReleased());
             Assert.assertTrue(pool.awaitTermination(1500, TimeUnit.MILLISECONDS));
             Assert.assertTrue(pool.isShutdown());
             Assert.assertTrue(pool.isTerminated());
@@ -870,17 +870,17 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertEquals(0, s.getPoolSize());
             Assert.assertEquals(0, s.getActiveCount());
             Assert.assertEquals(0, s.getIdleCount());
-            Assert.assertEquals(1, s.getCreatedCount());
-            Assert.assertEquals(1, s.getDestroyedCount());
-            Assert.assertEquals(factory.createdIds, factory.destroyedIds);
+            Assert.assertEquals(1, s.getAcquiredCount());
+            Assert.assertEquals(1, s.getReleasedCount());
+            Assert.assertEquals(source.acquiredIds, source.releasedIds);
         }
     }
 
     @Test
-    public void testShutdownNowDestroysIdleImmediately() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
+    public void testShutdownNowReleasesIdleImmediately() throws Exception {
+        TrackingSource source = new TrackingSource();
         try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
-                fixedConfig(2, 2, 0, 0), factory)) {
+                fixedConfig(2, 2, 0, 0), source)) {
             TrackedMember m1 = pool.acquire();
             TrackedMember m2 = pool.acquire();
             pool.release(m1);
@@ -888,24 +888,24 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertEquals(2, pool.stats().getIdleCount());
 
             pool.shutdownNow();
-            Assert.assertTrue("idle 成员应立即销毁", m1.isDestroyed() && m2.isDestroyed());
+            Assert.assertTrue("idle 成员应立即释放", m1.isReleased() && m2.isReleased());
             Assert.assertEquals(0, pool.stats().getIdleCount());
-            Assert.assertEquals(2, pool.stats().getDestroyedCount());
+            Assert.assertEquals(2, pool.stats().getReleasedCount());
             Assert.assertTrue(pool.awaitTermination(1000, TimeUnit.MILLISECONDS));
             Assert.assertTrue(pool.isTerminated());
-            Assert.assertEquals(2, pool.stats().getCreatedCount());
-            Assert.assertEquals(factory.createdIds, factory.destroyedIds);
+            Assert.assertEquals(2, pool.stats().getAcquiredCount());
+            Assert.assertEquals(source.acquiredIds, source.releasedIds);
         }
     }
 
     @Test
     public void testIllegalReleaseDoesNotChangeStatsAndRepeatedShutdownIdempotent() throws Exception {
-        TrackingFactory factory = new TrackingFactory();
-        TrackingFactory otherFactory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
+        TrackingSource otherSource = new TrackingSource();
         ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
-                fixedConfig(1, 1, 0, 0), factory);
+                fixedConfig(1, 1, 0, 0), source);
         ConcurrentPool<TrackedMember> other = new ConcurrentPool<>(
-                fixedConfig(1, 1, 0, 0), otherFactory);
+                fixedConfig(1, 1, 0, 0), otherSource);
         try {
             TrackedMember foreign = other.acquire();
             try {
@@ -913,7 +913,7 @@ public class ConcurrentPoolFastPathTest {
                 assertIllegalArgument(() -> pool.release(foreign), "release 外池成员");
                 PoolStats before = pool.stats();
                 Assert.assertEquals(0, before.getPoolSize());
-                Assert.assertEquals(0, before.getCreatedCount());
+                Assert.assertEquals(0, before.getAcquiredCount());
 
                 TrackedMember own = pool.acquire();
                 pool.release(own);
@@ -922,8 +922,8 @@ public class ConcurrentPoolFastPathTest {
                 Assert.assertEquals(1, after.getPoolSize());
                 Assert.assertEquals(0, after.getActiveCount());
                 Assert.assertEquals(1, after.getIdleCount());
-                Assert.assertEquals(1, after.getCreatedCount());
-                Assert.assertEquals(0, after.getDestroyedCount());
+                Assert.assertEquals(1, after.getAcquiredCount());
+                Assert.assertEquals(0, after.getReleasedCount());
 
                 pool.shutdown();
                 pool.shutdown();
@@ -933,8 +933,8 @@ public class ConcurrentPoolFastPathTest {
                 Assert.assertTrue(pool.awaitTermination(1500, TimeUnit.MILLISECONDS));
                 Assert.assertTrue(pool.isShutdown());
                 Assert.assertTrue(pool.isTerminated());
-                Assert.assertEquals(1, pool.stats().getDestroyedCount());
-                Assert.assertEquals(factory.createdIds, factory.destroyedIds);
+                Assert.assertEquals(1, pool.stats().getReleasedCount());
+                Assert.assertEquals(source.acquiredIds, source.releasedIds);
             } finally {
                 other.release(foreign);
             }
@@ -950,20 +950,20 @@ public class ConcurrentPoolFastPathTest {
 
     @Test
     public void testConcurrentExclusiveBorrowLazyAndFixed() {
-        TrackingFactory lazyFactory = new TrackingFactory();
-        assertExclusiveConcurrency(Pools.newLazyFixedPool(4, lazyFactory), 4);
-        Assert.assertEquals(lazyFactory.createdIds, lazyFactory.destroyedIds);
+        TrackingSource lazySource = new TrackingSource();
+        assertExclusiveConcurrency(Pools.newLazyFixedPool(4, lazySource), 4);
+        Assert.assertEquals(lazySource.acquiredIds, lazySource.releasedIds);
 
-        TrackingFactory fixedFactory = new TrackingFactory();
-        assertExclusiveConcurrency(Pools.newFixedPool(4, fixedFactory), 4);
-        Assert.assertEquals(fixedFactory.createdIds, fixedFactory.destroyedIds);
+        TrackingSource fixedSource = new TrackingSource();
+        assertExclusiveConcurrency(Pools.newFixedPool(4, fixedSource), 4);
+        Assert.assertEquals(fixedSource.acquiredIds, fixedSource.releasedIds);
     }
 
     @Test
     public void testDeadlockFreeMixedOperations() {
-        TrackingFactory factory = new TrackingFactory();
+        TrackingSource source = new TrackingSource();
         try (ConcurrentPool<TrackedMember> pool = new ConcurrentPool<>(
-                fixedConfig(4, 4, 16, 0), factory)) {
+                fixedConfig(4, 4, 16, 0), source)) {
             DeadlockResult deadlock = TestUtils.testForDeadlock(6, 50, (t, cycle) -> {
                 switch (cycle % 4) {
                     case 0:
@@ -996,10 +996,10 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertEquals(0, s.getActiveCount());
             Assert.assertEquals(0, s.getWaitQueueSize());
             Assert.assertEquals(s.getPoolSize(), s.getActiveCount() + s.getIdleCount());
-            Assert.assertTrue(s.getCreatedCount() <= 4);
+            Assert.assertTrue(s.getAcquiredCount() <= 4);
             Assert.assertTrue(s.getLargestPoolSize() <= 4);
         }
-        Assert.assertEquals(factory.createdIds, factory.destroyedIds);
+        Assert.assertEquals(source.acquiredIds, source.releasedIds);
     }
 
     private static void assertExclusiveConcurrency(Pool<TrackedMember> pool, int maxSize) {
@@ -1023,9 +1023,9 @@ public class ConcurrentPoolFastPathTest {
             Assert.assertEquals(0, settled.getActiveCount());
             Assert.assertEquals(0, settled.getWaitQueueSize());
             Assert.assertEquals(settled.getPoolSize(), settled.getActiveCount() + settled.getIdleCount());
-            Assert.assertTrue("成员创建数不得超过上限", settled.getCreatedCount() <= maxSize);
+            Assert.assertTrue("成员获取数不得超过上限", settled.getAcquiredCount() <= maxSize);
             Assert.assertTrue(settled.getLargestPoolSize() <= maxSize);
-            Assert.assertEquals(settled.getCreatedCount(), settled.getLargestPoolSize());
+            Assert.assertEquals(settled.getAcquiredCount(), settled.getLargestPoolSize());
         } finally {
             pool.shutdownNow();
             try {
@@ -1038,7 +1038,7 @@ public class ConcurrentPoolFastPathTest {
         Assert.assertEquals(0, afterClose.getPoolSize());
         Assert.assertEquals(0, afterClose.getIdleCount());
         Assert.assertEquals(0, afterClose.getActiveCount());
-        Assert.assertEquals(afterClose.getCreatedCount(), afterClose.getDestroyedCount());
+        Assert.assertEquals(afterClose.getAcquiredCount(), afterClose.getReleasedCount());
     }
 
     // ==================== 辅助方法 ====================
@@ -1084,10 +1084,10 @@ public class ConcurrentPoolFastPathTest {
         Assert.assertTrue(s.getActiveCount() >= 0);
         Assert.assertTrue(s.getIdleCount() >= 0);
         Assert.assertTrue(s.getWaitQueueSize() >= 0);
-        Assert.assertTrue(s.getPendingCreateCount() >= 0);
+        Assert.assertTrue(s.getPendingAcquireCount() >= 0);
         Assert.assertTrue(s.getLargestPoolSize() >= 0);
-        Assert.assertTrue(s.getCreatedCount() >= 0);
-        Assert.assertTrue(s.getDestroyedCount() >= 0);
+        Assert.assertTrue(s.getAcquiredCount() >= 0);
+        Assert.assertTrue(s.getReleasedCount() >= 0);
     }
 
     private static boolean awaitLatch(CountDownLatch latch, long timeoutMs) {
@@ -1136,8 +1136,8 @@ public class ConcurrentPoolFastPathTest {
         return null;
     }
 
-    private static void assertEvents(RecordingFactory factory, String... expected) {
-        List<String> actual = new ArrayList<>(factory.events);
+    private static void assertEvents(RecordingSource source, String... expected) {
+        List<String> actual = new ArrayList<>(source.events);
         Assert.assertEquals(actual.toString(), Arrays.asList(expected), actual);
     }
 
@@ -1223,7 +1223,7 @@ public class ConcurrentPoolFastPathTest {
     private static final class TrackedMember {
         private final int id;
         private final AtomicBoolean inUse = new AtomicBoolean(false);
-        private final AtomicBoolean destroyed = new AtomicBoolean(false);
+        private final AtomicBoolean released = new AtomicBoolean(false);
 
         private TrackedMember(int id) {
             this.id = id;
@@ -1233,8 +1233,8 @@ public class ConcurrentPoolFastPathTest {
             return id;
         }
 
-        private boolean isDestroyed() {
-            return destroyed.get();
+        private boolean isReleased() {
+            return released.get();
         }
 
         private boolean tryEnter() {
@@ -1246,28 +1246,28 @@ public class ConcurrentPoolFastPathTest {
         }
     }
 
-    private static class TrackingFactory implements PoolMemberFactory<TrackedMember> {
+    private static class TrackingSource implements PoolMemberSource<TrackedMember> {
         private final AtomicInteger idSeq = new AtomicInteger();
-        private final Set<Integer> createdIds = Collections.newSetFromMap(
+        private final Set<Integer> acquiredIds = Collections.newSetFromMap(
                 new ConcurrentHashMap<Integer, Boolean>());
-        private final Set<Integer> destroyedIds = Collections.newSetFromMap(
+        private final Set<Integer> releasedIds = Collections.newSetFromMap(
                 new ConcurrentHashMap<Integer, Boolean>());
 
         @Override
         public TrackedMember acquire() throws Exception {
             TrackedMember member = new TrackedMember(idSeq.incrementAndGet());
-            createdIds.add(member.getId());
+            acquiredIds.add(member.getId());
             return member;
         }
 
         @Override
         public void release(TrackedMember member) {
-            member.destroyed.set(true);
-            destroyedIds.add(member.getId());
+            member.released.set(true);
+            releasedIds.add(member.getId());
         }
     }
 
-    private static class RecordingFactory implements PoolMemberFactory<Integer> {
+    private static class RecordingSource implements PoolMemberSource<Integer> {
         final AtomicInteger idGen = new AtomicInteger();
         final List<String> events = Collections.synchronizedList(new ArrayList<String>());
 
