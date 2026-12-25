@@ -166,18 +166,18 @@ class StringParseOps {
     }
 
     /**
-     * 判断字符串是否为合法 BigInteger 格式
+     * 判断字符串是否为合法 BIG_INTEGER 格式
      *
      * 支持：整数（含正负）、十六进制(0x/0X前缀)、八进制(0前缀)
      *
      * @param s 待判断字符串
-     * @return 是否为合法 BigInteger 格式
+     * @return 是否为合法 BIG_INTEGER 格式
      */
     static boolean isBigInteger(String s) {
         if (s == null || s.isEmpty()) {
             return false;
         }
-        return RegExpUtils.isMatch(s, PatternStr.BIGINTEGER, true);
+        return RegExpUtils.isMatch(s, PatternStr.BIG_INTEGER, true);
     }
 
     /**
@@ -431,18 +431,18 @@ class StringParseOps {
     }
 
     /**
-     * 判断字符串是否为合法 BigInteger 格式
+     * 判断字符串是否为合法 BIG_DECIMAL 格式
      *
      * 支持：整数、浮点数（含正负）、科学计数法
      *
      * @param s 待判断字符串
-     * @return 是否为合法 BigDecimal 格式
+     * @return 是否为合法 BIG_DECIMAL 格式
      */
     static boolean isBigDecimal(String s) {
         if (s == null || s.isEmpty()) {
             return false;
         }
-        return RegExpUtils.isMatch(s, PatternStr.BIGDECIMAL, true);
+        return RegExpUtils.isMatch(s, PatternStr.BIG_DECIMAL, true);
     }
 
     /**

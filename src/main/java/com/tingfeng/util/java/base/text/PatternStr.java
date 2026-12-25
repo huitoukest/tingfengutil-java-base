@@ -36,11 +36,11 @@ public final class PatternStr {
 
     // ==================== BigNumber 相关 ====================
 
-    /** BigInteger 格式：整数（支持正负）、十六进制（0x/0X）、八进制（0） */
-    public static final String BIGINTEGER = "^[\\-\\+]?(0[xX][0-9a-fA-F]+|0[0-7]+|[0-9]+)$";
+    /** BIG_INTEGER 格式：整数（支持正负）、十六进制（0x/0X）、八进制（0） */
+    public static final String BIG_INTEGER = "^[\\-\\+]?(0[xX][0-9a-fA-F]+|0[0-7]+|[0-9]+)$";
 
-    /** BigDecimal 格式：整数、浮点数（含正负）、科学计数法 */
-    public static final String BIGDECIMAL = "^[\\-\\+]?(0[xX][0-9a-fA-F]+|0[0-7]+|[0-9]+\\.?[0-9]*|[0-9]*\\.?[0-9]+)([eE][\\-\\+]?[0-9]+)?$";
+    /** BIG_DECIMAL 格式：整数、浮点数（含正负）、科学计数法 */
+    public static final String BIG_DECIMAL = "^[\\-\\+]?(0[xX][0-9a-fA-F]+|0[0-7]+|[0-9]+\\.?[0-9]*|[0-9]*\\.?[0-9]+)([eE][\\-\\+]?[0-9]+)?$";
 
     // ==================== 标识符 ====================
 
@@ -115,7 +115,7 @@ public final class PatternStr {
     public static final String TIME = "^([01]\\d|2[0-3]):([0-5]\\d):([0-5]\\d)$";
 
     /** 日期时间（yyyy-MM-dd HH:mm:ss），如：2024-01-01 12:30:45 */
-    public static final String DATETIME = "^\\d{4}-\\d{2}-\\d{2} ([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$";
+    public static final String DATE_TIME = "^\\d{4}-\\d{2}-\\d{2} ([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d$";
 
     // ==================== 网络协议 ====================
 

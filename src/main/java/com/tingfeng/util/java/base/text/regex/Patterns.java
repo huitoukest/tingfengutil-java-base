@@ -22,10 +22,10 @@ public final class Patterns {
     public static final Pattern NATURAL_NUMBER = Pattern.compile(PatternStr.NATURAL_NUMBER);
     /** 中文数字 */
     public static final Pattern CHINESE_NUMBER = Pattern.compile(PatternStr.CHINESE_NUMBER);
-    /** BigInteger 格式（十进制/十六进制/八进制） */
-    public static final Pattern BIGINTEGER = Pattern.compile(PatternStr.BIGINTEGER);
-    /** BigDecimal 格式（含科学计数法） */
-    public static final Pattern BIGDECIMAL = Pattern.compile(PatternStr.BIGDECIMAL);
+    /** BIG_INTEGER 格式（十进制/十六进制/八进制） */
+    public static final Pattern BIG_INTEGER = Pattern.compile(PatternStr.BIG_INTEGER);
+    /** BIG_DECIMAL 格式（含科学计数法） */
+    public static final Pattern BIG_DECIMAL = Pattern.compile(PatternStr.BIG_DECIMAL);
     /** 英文字母 */
     public static final Pattern LETTER = Pattern.compile(PatternStr.LETTER);
     /** 英文字母或数字 */
@@ -47,7 +47,7 @@ public final class Patterns {
     /** 时间 HH:mm:ss */
     public static final Pattern TIME = Pattern.compile(PatternStr.TIME);
     /** 日期时间 yyyy-MM-dd HH:mm:ss */
-    public static final Pattern DATETIME = Pattern.compile(PatternStr.DATETIME);
+    public static final Pattern DATE_TIME = Pattern.compile(PatternStr.DATE_TIME);
     /** IPv4 地址 */
     public static final Pattern IP_V4 = Pattern.compile(PatternStr.IP_V4);
     /** IPv6 地址（简化版） */
