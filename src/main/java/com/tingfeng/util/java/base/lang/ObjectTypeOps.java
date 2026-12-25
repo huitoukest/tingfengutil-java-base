@@ -2,7 +2,6 @@ package com.tingfeng.util.java.base.lang;
 
 import com.tingfeng.util.java.base.common.constant.ObjectType;
 import com.tingfeng.util.java.base.common.constant.PrimitiveType;
-import com.tingfeng.util.java.base.validate.JudgeEmptyHelper;
 import com.tingfeng.util.java.base.lang.base.ConvertI;
 import com.tingfeng.util.java.base.datetime.DateUtils;
 import com.tingfeng.util.java.base.lang.StringUtils;
@@ -16,7 +15,6 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.function.Supplier;
 
@@ -186,17 +184,19 @@ class ObjectTypeOps {
     }
 
     /**
-     * 判断参数数组中是否任意一个对象为null
+     * 判断参数列表中是否存在 null。
+     *
+     * 空输入（无参数或传入 null 数组）按空序列处理，返回 false；遍历过程短路。
      *
      * @param objs 待检查的对象数组
-     * @return 如果有任意一个对象为null则返回true，否则返回false
+     * @return 存在任意一个 null 返回 true，否则返回 false
      */
     static boolean isAnyNull(Object... objs) {
-        if (isNull(objs)) {
-            return true;
+        if (null == objs) {
+            return false;
         }
         for (Object obj : objs) {
-            if (isNull(obj)) {
+            if (null == obj) {
                 return true;
             }
         }
@@ -204,17 +204,60 @@ class ObjectTypeOps {
     }
 
     /**
-     * 判断参数数组中是否所有对象都为null
+     * 判断 Iterable 元素中是否存在 null。
+     *
+     * null 或空 Iterable 按空序列处理，返回 false；遍历过程短路。
+     *
+     * @param values 待检查的 Iterable，可为 null
+     * @return 存在任意一个 null 元素返回 true，否则返回 false
+     */
+    static boolean isAnyNull(Iterable<?> values) {
+        if (null == values) {
+            return false;
+        }
+        for (Object value : values) {
+            if (null == value) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 判断参数列表中是否所有对象都为 null。
+     *
+     * 空输入（无参数或传入 null 数组）按空真值返回 true；遍历过程短路。
      *
      * @param objs 待检查的对象数组
-     * @return 如果所有对象都为null则返回true，否则返回false
+     * @return 所有对象都为 null 返回 true，否则返回 false
      */
     static boolean isAllNull(Object... objs) {
-        if (!isNull(objs)) {
-            for (Object obj : objs) {
-                if (!isNull(obj)) {
-                    return false;
-                }
+        if (null == objs) {
+            return true;
+        }
+        for (Object obj : objs) {
+            if (null != obj) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 判断 Iterable 元素是否全部为 null。
+     *
+     * null 或空 Iterable 按空真值返回 true；遍历过程短路。
+     *
+     * @param values 待检查的 Iterable，可为 null
+     * @return 所有元素都为 null 返回 true，否则返回 false
+     */
+    static boolean isAllNull(Iterable<?> values) {
+        if (null == values) {
+            return true;
+        }
+        for (Object value : values) {
+            if (null != value) {
+                return false;
             }
         }
         return true;
@@ -231,37 +274,27 @@ class ObjectTypeOps {
     }
 
     /**
-     * 判断参数数组中是否所有对象都不为null
+     * 判断参数列表中是否所有对象都不为 null。
+     *
+     * 与 {@link #isAnyNull(Object...)} 严格互补；空输入返回 true。
      *
      * @param objs 待检查的对象数组
-     * @return 如果所有对象都不为null则返回true，否则返回false
+     * @return 所有对象都不为 null 返回 true，否则返回 false
      */
     static boolean isAllNotNull(Object... objs) {
-        if (!isNull(objs)) {
-            for (Object obj : objs) {
-                if (isNull(obj)) {
-                    return false;
-                }
-            }
-        }
-        return true;
+        return !isAnyNull(objs);
     }
 
     /**
-     * 判断参数数组中是否任意一个对象不为null
+     * 判断参数列表中是否存在不为 null 的对象。
+     *
+     * 与 {@link #isAllNull(Object...)} 严格互补；空输入返回 false。
      *
      * @param objs 待检查的对象数组
-     * @return 如果有任意一个对象不为null则返回true，否则返回false
+     * @return 存在任意一个不为 null 的对象返回 true，否则返回 false
      */
     static boolean isAnyNotNull(Object... objs) {
-        if (!isNull(objs)) {
-            for (Object obj : objs) {
-                if (!isNull(obj)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return !isAllNull(objs);
     }
 
     /**
@@ -275,18 +308,20 @@ class ObjectTypeOps {
     }
 
     /**
-     * 判断参数数组中是否所有对象都为空（字符串为空串、数组和集合无元素、Map无键值对）
+     * 判断参数列表中是否所有对象都为空（浅层、不 trim）。
      *
-     * @param isTrim  字符串是否自动去除首尾空白字符
-     * @param objs    待检查的对象数组
-     * @return 所有对象都为空返回true，否则返回false
+     * 空输入（无参数或传入 null 数组）按空真值返回 true；任一元素非空立即返回 false。
+     * 字符串首尾空白不会被忽略，仅包含空白字符的字符串不为空。
+     *
+     * @param objs 待检查的对象数组
+     * @return 所有对象都为空返回 true，否则返回 false
      */
-    static boolean isAllEmpty(boolean isTrim, Object... objs) {
-        if (isEmpty(objs, isTrim)) {
+    static boolean isAllEmpty(Object... objs) {
+        if (null == objs || objs.length == 0) {
             return true;
         }
         for (Object obj : objs) {
-            if (!isEmpty(obj, isTrim)) {
+            if (!isEmpty(obj, false, false)) {
                 return false;
             }
         }
@@ -294,17 +329,40 @@ class ObjectTypeOps {
     }
 
     /**
-     * 判断参数数组中是否任意一个对象为空
+     * 判断 Iterable 中是否所有元素都为空（浅层、不 trim）。
      *
-     * @param objs 待检查的对象数组
-     * @return 如果有任意一个对象为空则返回true，否则返回false
+     * null 或空 Iterable 按空真值返回 true；任一元素非空立即返回 false。
+     *
+     * @param values 待检查的 Iterable，可为 null
+     * @return 所有元素都为空返回 true，否则返回 false
      */
-    static boolean isAnyEmpty(Object... objs) {
-        if (isEmpty(objs, true)) {
+    static boolean isAllEmpty(Iterable<?> values) {
+        if (null == values) {
             return true;
         }
+        for (Object value : values) {
+            if (!isEmpty(value, false, false)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 判断参数列表中是否存在空对象（浅层、不 trim）。
+     *
+     * 空输入（无参数或传入 null 数组）按空序列处理，返回 false；任一元素为空立即返回 true。
+     * 字符串首尾空白不会被忽略，仅包含空白字符的字符串不为空。
+     *
+     * @param objs 待检查的对象数组
+     * @return 存在任意一个空对象返回 true，否则返回 false
+     */
+    static boolean isAnyEmpty(Object... objs) {
+        if (null == objs) {
+            return false;
+        }
         for (Object obj : objs) {
-            if (isEmpty(obj, true)) {
+            if (isEmpty(obj, false, false)) {
                 return true;
             }
         }
@@ -312,55 +370,56 @@ class ObjectTypeOps {
     }
 
     /**
-     * 判断对象是否为空（null、空字符串、空集合、空数组）
+     * 判断 Iterable 中是否存在空元素（浅层、不 trim）。
+     *
+     * null 或空 Iterable 按空序列处理，返回 false；任一元素为空立即返回 true。
+     *
+     * @param values 待检查的 Iterable，可为 null
+     * @return 存在任意一个空元素返回 true，否则返回 false
+     */
+    static boolean isAnyEmpty(Iterable<?> values) {
+        if (null == values) {
+            return false;
+        }
+        for (Object value : values) {
+            if (isEmpty(value, false, false)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 判断对象是否为空（浅层）：null、空 CharSequence、空 Collection、空 Map、空数组、空 Optional。
      *
      * @param obj    待检查的对象
-     * @param isTrim 如果是字符串，是否去除首尾空白字符
-     * @return 对象为空返回true，否则返回false
+     * @param isTrim 是否按 String.trim() 语义判断 CharSequence 为空
+     * @return 对象为空返回 true，否则返回 false
      */
     static boolean isEmpty(Object obj, boolean isTrim) {
         return isEmpty(obj, false, isTrim);
     }
 
     /**
-     * 判断对象是否为空（null或空字符串，不做trim处理）
+     * 判断对象是否为空（浅层、不 trim）：null、空 CharSequence、空 Collection、空 Map、空数组、空 Optional。
      *
      * @param obj 待检查的对象
-     * @return 对象为null或空字符串返回true，否则返回false
+     * @return 对象为空返回 true，否则返回 false
      */
     static boolean isEmpty(Object obj) {
         return isEmpty(obj, false, false);
     }
 
     /**
-     * 检查一个对象是否为空，如果是数组、Collection、Map结构则检查size或length是否大于0
+     * 检查一个对象是否为空，支持数组、Collection、Map、Optional 与 CharSequence。
      *
      * @param obj       待检查的对象
      * @param recursive 是否递归检查容器中的元素是否为空
-     * @param isTrim    字符串是否去除首尾空白字符
-     * @return 对象为空返回true，否则返回false
+     * @param isTrim    字符串是否按 String.trim() 语义去除首尾空白
+     * @return 对象为空返回 true，否则返回 false
      */
     static boolean isEmpty(Object obj, boolean recursive, final boolean isTrim) {
-        JudgeEmptyHelper judgeEmptyHelper = JudgeEmptyHelper.newInstance(recursive,isTrim);
-        if (null == obj) {
-            return true;
-        }
-        if (obj instanceof Map) {
-            return judgeEmptyHelper.dealMap((Map<?, ?>) obj);
-        }
-        if (obj instanceof Collection) {
-            return judgeEmptyHelper.dealCollection((Collection<?>) obj);
-        }
-        if (obj instanceof CharSequence) {
-            return judgeEmptyHelper.dealCharSequence((CharSequence) obj);
-        }
-        if (obj.getClass().isArray()) {
-            return judgeEmptyHelper.dealArray(obj);
-        }
-        if(obj instanceof Optional){
-            return judgeEmptyHelper.dealOptional((Optional) obj);
-        }
-        return judgeEmptyHelper.dealCommonObject(obj);
+        return EmptyOps.isEmpty(obj, recursive, isTrim);
     }
 
     /**
@@ -423,13 +482,13 @@ class ObjectTypeOps {
     }
 
     /**
-     * 判断对象是否不为空
+     * 判断对象是否不为空，严格等于 {@code !isEmpty(obj)}。
      *
      * @param obj 待检查的对象
-     * @return 对象不为空返回true，否则返回false
+     * @return 对象不为空返回 true，否则返回 false
      */
     static boolean isNotEmpty(Object obj) {
-        return !isEmpty(obj, true);
+        return !isEmpty(obj, false, false);
     }
 
     /**

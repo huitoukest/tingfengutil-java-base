@@ -497,6 +497,76 @@ class StringParseOps {
     }
 
     /**
+     * 判断字符序列是否为空白：null、空串或所有字符均为空白字符。
+     *
+     * 空白判断基于 Character.isWhitespace，与 String.trim() 只处理小于等于空格的字符不同。
+     *
+     * @param value 待判断的字符序列，可为 null
+     * @return 为 null 或所有字符均为空白返回 true，否则返回 false
+     */
+    static boolean isBlank(CharSequence value) {
+        if (null == value) {
+            return true;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            if (!Character.isWhitespace(value.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 判断字符序列是否不为空白：非 null、非空串且至少包含一个非空白字符。
+     *
+     * @param value 待判断的字符序列，可为 null
+     * @return 不为空白返回 true，否则返回 false
+     */
+    static boolean isNotBlank(CharSequence value) {
+        return !isBlank(value);
+    }
+
+    /**
+     * 判断参数列表中是否存在空白字符序列。
+     *
+     * 空输入（无参数或传入 null 数组）按空序列处理，返回 false；遍历过程短路。
+     *
+     * @param values 待检查的字符序列数组，可为 null
+     * @return 存在任意一个为 null 或空白字符序列返回 true，否则返回 false
+     */
+    static boolean isAnyBlank(CharSequence... values) {
+        if (null == values) {
+            return false;
+        }
+        for (CharSequence value : values) {
+            if (isBlank(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 判断参数列表中是否所有字符序列都为空白。
+     *
+     * 空输入（无参数或传入 null 数组）按空真值返回 true；遍历过程短路。
+     *
+     * @param values 待检查的字符序列数组，可为 null
+     * @return 所有字符序列都为 null 或空白返回 true，否则返回 false
+     */
+    static boolean isAllBlank(CharSequence... values) {
+        if (null == values) {
+            return true;
+        }
+        for (CharSequence value : values) {
+            if (!isBlank(value)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * 是否是大写字符串
      *
      * @param str

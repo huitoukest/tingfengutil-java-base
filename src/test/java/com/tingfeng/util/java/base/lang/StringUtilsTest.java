@@ -910,4 +910,48 @@ public class StringUtilsTest {
         Assert.assertNotNull(StringUtils.build(null));
         Assert.assertNotNull(StringUtils.build(Collections.emptyList()));
     }
+
+    // ==================== isBlank 系列测试 ====================
+
+    @Test
+    public void isBlankTest() {
+        Assert.assertTrue(StringUtils.isBlank(null));
+        Assert.assertTrue(StringUtils.isBlank(""));
+        Assert.assertTrue(StringUtils.isBlank("   "));
+        Assert.assertTrue(StringUtils.isBlank("\t\r\n"));
+        // 全角空格基于 Character.isWhitespace 视为空白
+        Assert.assertTrue(StringUtils.isBlank("\u3000\u3000"));
+        Assert.assertFalse(StringUtils.isBlank(" a "));
+        Assert.assertFalse(StringUtils.isBlank(new StringBuilder("x")));
+    }
+
+    @Test
+    public void isNotBlankTest() {
+        Assert.assertFalse(StringUtils.isNotBlank(null));
+        Assert.assertFalse(StringUtils.isNotBlank(""));
+        Assert.assertFalse(StringUtils.isNotBlank(" \t "));
+        Assert.assertTrue(StringUtils.isNotBlank(" a "));
+        Assert.assertTrue(StringUtils.isNotBlank(new StringBuilder("x")));
+    }
+
+    @Test
+    public void isAnyBlankTest() {
+        Assert.assertTrue(StringUtils.isAnyBlank(null, "a", "b"));
+        Assert.assertTrue(StringUtils.isAnyBlank("a", "   ", "b"));
+        Assert.assertTrue(StringUtils.isAnyBlank("a", "\u3000"));
+        Assert.assertFalse(StringUtils.isAnyBlank("a", "b", "c"));
+        // 空输入按空序列处理
+        Assert.assertFalse(StringUtils.isAnyBlank());
+        Assert.assertFalse(StringUtils.isAnyBlank((CharSequence[]) null));
+    }
+
+    @Test
+    public void isAllBlankTest() {
+        Assert.assertTrue(StringUtils.isAllBlank(null, "", "   ", "\t"));
+        Assert.assertTrue(StringUtils.isAllBlank());
+        Assert.assertTrue(StringUtils.isAllBlank((CharSequence[]) null));
+        Assert.assertFalse(StringUtils.isAllBlank(null, "a", " "));
+        Assert.assertTrue(StringUtils.isAllBlank(" "));
+        Assert.assertFalse(StringUtils.isAllBlank(" a "));
+    }
 }

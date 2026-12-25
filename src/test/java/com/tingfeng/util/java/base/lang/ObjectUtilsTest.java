@@ -207,8 +207,12 @@ public class ObjectUtilsTest {
         Assert.assertTrue(ObjectUtils.isAnyNull(null, "a", "b"));
         Assert.assertTrue(ObjectUtils.isAnyNull("a", null, "b"));
         Assert.assertFalse(ObjectUtils.isAnyNull("a", "b", "c"));
-        Assert.assertTrue(ObjectUtils.isAnyNull((Object[]) null));
+        // 空输入（无参数或 null 数组）按空序列处理
+        Assert.assertFalse(ObjectUtils.isAnyNull((Object[]) null));
         Assert.assertFalse(ObjectUtils.isAnyNull());
+        Assert.assertFalse(ObjectUtils.isAnyNull(Arrays.asList("a", "b")));
+        Assert.assertTrue(ObjectUtils.isAnyNull(Arrays.asList("a", null)));
+        Assert.assertFalse(ObjectUtils.isAnyNull((Iterable<?>) null));
     }
 
     @Test
@@ -217,6 +221,10 @@ public class ObjectUtilsTest {
         Assert.assertFalse(ObjectUtils.isAllNull(null, "a", null));
         Assert.assertFalse(ObjectUtils.isAllNull("a", "b", "c"));
         Assert.assertTrue(ObjectUtils.isAllNull());
+        Assert.assertTrue(ObjectUtils.isAllNull((Object[]) null));
+        Assert.assertTrue(ObjectUtils.isAllNull(Arrays.asList(null, null)));
+        Assert.assertFalse(ObjectUtils.isAllNull(Arrays.asList(null, "a")));
+        Assert.assertTrue(ObjectUtils.isAllNull((Iterable<?>) null));
     }
 
     @Test
@@ -225,6 +233,7 @@ public class ObjectUtilsTest {
         Assert.assertTrue(ObjectUtils.isAnyNotNull("a", "b", "c"));
         Assert.assertFalse(ObjectUtils.isAnyNotNull(null, null, null));
         Assert.assertFalse(ObjectUtils.isAnyNotNull());
+        Assert.assertFalse(ObjectUtils.isAnyNotNull((Object[]) null));
     }
 
     @Test
@@ -232,6 +241,10 @@ public class ObjectUtilsTest {
         Assert.assertTrue(ObjectUtils.isAllNotNull("a", "b", "c"));
         Assert.assertFalse(ObjectUtils.isAllNotNull("a", null, "c"));
         Assert.assertFalse(ObjectUtils.isAllNotNull(null, null, null));
+        Assert.assertTrue(ObjectUtils.isAllNotNull());
+        // 与 isAnyNull 严格互补：空输入 allNotNull 为 true
+        Assert.assertTrue(ObjectUtils.isAllNotNull((Object[]) null));
+        Assert.assertFalse(ObjectUtils.isAnyNull((Object[]) null));
     }
 
     // ==================== isEmpty 系列测试 ====================
@@ -267,10 +280,24 @@ public class ObjectUtilsTest {
     @Test
     public void isEmptyWithArray() {
         Assert.assertTrue(ObjectUtils.isEmpty(new int[]{}));
+        Assert.assertTrue(ObjectUtils.isEmpty(new long[]{}));
+        Assert.assertTrue(ObjectUtils.isEmpty(new double[]{}));
+        Assert.assertTrue(ObjectUtils.isEmpty(new float[]{}));
+        Assert.assertTrue(ObjectUtils.isEmpty(new short[]{}));
+        Assert.assertTrue(ObjectUtils.isEmpty(new byte[]{}));
+        Assert.assertTrue(ObjectUtils.isEmpty(new char[]{}));
+        Assert.assertTrue(ObjectUtils.isEmpty(new boolean[]{}));
         Assert.assertTrue(ObjectUtils.isEmpty(new String[]{}));
+
+        // 非空基本类型数组即使递归判断也不为空
+        Assert.assertFalse(ObjectUtils.isEmpty(new int[]{0}, true, true));
+        Assert.assertFalse(ObjectUtils.isEmpty(new boolean[]{false}, true, true));
 
         int[][] nestedEmpty = new int[][]{{}};
         Assert.assertTrue(ObjectUtils.isEmpty(nestedEmpty, true, false));
+        Object[] nestedObjects = new Object[]{"", Collections.emptyList(), new String[]{}};
+        Assert.assertTrue(ObjectUtils.isEmpty(nestedObjects, true, true));
+        Assert.assertFalse(ObjectUtils.isEmpty(new Object[]{"", "x"}, true, true));
     }
 
     @Test
@@ -278,25 +305,52 @@ public class ObjectUtilsTest {
         List<Object> nested = Arrays.asList("", Collections.emptyList());
         Assert.assertTrue(ObjectUtils.isEmpty(nested, true, true));
         Assert.assertFalse(ObjectUtils.isEmpty(nested, false, true));
+
+        // 递归 + trim 对嵌套字符串生效
+        Assert.assertTrue(ObjectUtils.isEmpty(Arrays.asList("", "   "), true, true));
+        Assert.assertFalse(ObjectUtils.isEmpty(Arrays.asList("", "   "), true, false));
+        // 非递归时非空集合一律不为空
+        Assert.assertFalse(ObjectUtils.isEmpty(Collections.singletonList(""), false, true));
+
+        // Map 递归按历史行为只检查 key
+        Assert.assertTrue(ObjectUtils.isEmpty(Collections.singletonMap("", "value"), true, true));
+        Assert.assertFalse(ObjectUtils.isEmpty(Collections.singletonMap("key", ""), true, true));
     }
 
     @Test
     public void isEmptyWithOptional() {
         Assert.assertTrue(ObjectUtils.isEmpty(Optional.empty()));
         Assert.assertFalse(ObjectUtils.isEmpty(Optional.of("value")));
+
+        // Optional 递归语义
+        Assert.assertTrue(ObjectUtils.isEmpty(Optional.of("   "), true, true));
+        Assert.assertFalse(ObjectUtils.isEmpty(Optional.of("   "), true, false));
+        Assert.assertFalse(ObjectUtils.isEmpty(Optional.of("   "), false, true));
     }
 
     @Test
     public void isAllEmptyTest() {
-        Assert.assertTrue(ObjectUtils.isAllEmpty(false, null, new String[]{}));
-        Assert.assertTrue(ObjectUtils.isAllEmpty(true, null, new String[]{}, "   "));
-        Assert.assertFalse(ObjectUtils.isAllEmpty(false, "a", new String[]{}));
+        // 浅层、不 trim；仅包含空白字符的字符串不为空
+        Assert.assertTrue(ObjectUtils.isAllEmpty());
+        Assert.assertTrue(ObjectUtils.isAllEmpty((Object[]) null));
+        Assert.assertTrue(ObjectUtils.isAllEmpty(null, "", Collections.emptyList(), new int[]{}));
+        Assert.assertFalse(ObjectUtils.isAllEmpty(null, "   ", "a"));
+        Assert.assertTrue(ObjectUtils.isAllEmpty("", ""));
+        Assert.assertTrue(ObjectUtils.isAllEmpty(Arrays.asList("", Collections.emptyList(), null)));
+        Assert.assertFalse(ObjectUtils.isAllEmpty(Arrays.asList("", "a")));
+        Assert.assertTrue(ObjectUtils.isAllEmpty((Iterable<?>) null));
     }
 
     @Test
     public void isAnyEmptyTest() {
         Assert.assertTrue(ObjectUtils.isAnyEmpty(null, "a", new String[]{}));
         Assert.assertFalse(ObjectUtils.isAnyEmpty("a", "b", "c"));
+        Assert.assertFalse(ObjectUtils.isAnyEmpty());
+        Assert.assertFalse(ObjectUtils.isAnyEmpty((Object[]) null));
+        Assert.assertFalse(ObjectUtils.isAnyEmpty("   "));
+        Assert.assertTrue(ObjectUtils.isAnyEmpty(Arrays.asList("a", "")));
+        Assert.assertFalse(ObjectUtils.isAnyEmpty(Arrays.asList("a", "   ")));
+        Assert.assertFalse(ObjectUtils.isAnyEmpty((Iterable<?>) null));
     }
 
     @Test
@@ -306,6 +360,9 @@ public class ObjectUtilsTest {
         Assert.assertFalse(ObjectUtils.isNotEmpty(Collections.emptyList()));
         Assert.assertTrue(ObjectUtils.isNotEmpty("abc"));
         Assert.assertTrue(ObjectUtils.isNotEmpty(Arrays.asList("a")));
+        // 与 isEmpty 严格互补
+        Assert.assertTrue(ObjectUtils.isNotEmpty("   "));
+        Assert.assertFalse(ObjectUtils.isNotEmpty(Collections.emptyMap()));
     }
 
     // ==================== equals(String, String) 测试 ====================

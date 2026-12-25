@@ -226,6 +226,57 @@ public class StringUtils {
         return StringParseOps.isNotEmpty(str);
     }
 
+    /**
+     * 判断字符序列是否为空白：null、空串或所有字符均为空白字符。
+     *
+     * 空白判断基于 Character.isWhitespace（全角空格等 Unicode 空白也算空白），
+     * 与 {@link #isEmpty(String)} 使用的 String.trim() 语义不同。
+     * 同 {@link StringParseOps#isBlank(CharSequence)}。
+     *
+     * @param value 待判断的字符序列，可为 null
+     * @return 为 null 或所有字符均为空白返回 true，否则返回 false
+     */
+    public static boolean isBlank(CharSequence value) {
+        return StringParseOps.isBlank(value);
+    }
+
+    /**
+     * 判断字符序列是否不为空白：非 null、非空串且至少包含一个非空白字符。
+     * 同 {@link StringParseOps#isNotBlank(CharSequence)}。
+     *
+     * @param value 待判断的字符序列，可为 null
+     * @return 不为空白返回 true，否则返回 false
+     */
+    public static boolean isNotBlank(CharSequence value) {
+        return StringParseOps.isNotBlank(value);
+    }
+
+    /**
+     * 判断参数列表中是否存在空白字符序列。
+     *
+     * 空输入（无参数或传入 null 数组）按空序列处理，返回 false。
+     * 同 {@link StringParseOps#isAnyBlank(CharSequence...)}。
+     *
+     * @param values 待检查的字符序列数组，可为 null
+     * @return 存在任意一个为 null 或空白字符序列返回 true，否则返回 false
+     */
+    public static boolean isAnyBlank(CharSequence... values) {
+        return StringParseOps.isAnyBlank(values);
+    }
+
+    /**
+     * 判断参数列表中是否所有字符序列都为空白。
+     *
+     * 空输入（无参数或传入 null 数组）按空真值返回 true。
+     * 同 {@link StringParseOps#isAllBlank(CharSequence...)}。
+     *
+     * @param values 待检查的字符序列数组，可为 null
+     * @return 所有字符序列都为 null 或空白返回 true，否则返回 false
+     */
+    public static boolean isAllBlank(CharSequence... values) {
+        return StringParseOps.isAllBlank(values);
+    }
+
     /** 是否是大写字符串，同 {@link StringParseOps#isUpperCase(String)} */
     public static boolean isUpperCase(String str) {
         return StringParseOps.isUpperCase(str);
