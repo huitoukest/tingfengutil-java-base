@@ -1,11 +1,9 @@
 package com.tingfeng.util.java.base.bean.copier;
 
+import com.tingfeng.util.java.base.LogUtils;
 import com.tingfeng.util.java.base.cache.SimpleCacheHelper;
 import com.tingfeng.util.java.base.lang.exception.BaseException;
 import com.tingfeng.util.java.base.lang.support.ReflectUtils;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.beans.BeanInfo;
 import java.beans.IntrospectionException;
@@ -30,8 +28,6 @@ public class BeanDesc {
     /** BeanDesc实例缓存，容量512 */
     private static final SimpleCacheHelper<Class<?>, BeanDesc> CACHE =
             new SimpleCacheHelper<>(512);
-
-    private static final Logger log = LoggerFactory.getLogger(BeanDesc.class);
 
     /** 有getter/setter的属性描述映射 */
     private final Map<String, PropertyDescriptor> pdMap;
@@ -250,7 +246,7 @@ public class BeanDesc {
             try {
                 return PropertyResult.of(pd.getReadMethod().invoke(bean), PropertyAccessMode.GETTER_METHOD);
             } catch (Exception e) {
-                log.debug("get property via method failed: {}, fallback to field", name, e);
+                LogUtils.debug("get property via method failed: " + name + ", fallback to field", e);
             }
         }
 
@@ -292,7 +288,7 @@ public class BeanDesc {
                 pd.getWriteMethod().invoke(bean, value);
                 return true;
             } catch (Exception e) {
-                log.debug("set property via method failed: {}, fallback to field", name, e);
+                LogUtils.debug("set property via method failed: " + name + ", fallback to field", e);
             }
         }
 

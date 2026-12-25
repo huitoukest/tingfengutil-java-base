@@ -6,9 +6,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
+import com.tingfeng.util.java.base.LogUtils;
 import com.tingfeng.util.java.base.pool.base.PoolMember;
 import com.tingfeng.util.java.base.pool.base.PoolBaseInfo;
 import com.tingfeng.util.java.base.lang.exception.OverPoolWaitSizeException;
@@ -21,8 +19,6 @@ import com.tingfeng.util.java.base.lang.inter.PoolMemberActionI;
  * @param <T> T 就是pool实际打开或者释放的资源本身，比如常见的jdbc的数据库的连接对象
  */
 public class PoolHelper<T>{
-    private static final Logger logger = LoggerFactory.getLogger(PoolHelper.class);
-
     /**
      * PoolMember 的动作
      */
@@ -91,12 +87,12 @@ public class PoolHelper<T>{
                                                 try {
                                                     PoolHelper.this.poolMemberAction.onOverMaxRunTime(member.getMember());
                                                 } catch (Throwable ex) {
-                                                    logger.error("onOverMaxRunTime callback failed", ex);
+                                                    LogUtils.error("onOverMaxRunTime callback failed", ex);
                                                 }
                                                 continue;
                                             }
                                         }catch (Throwable e) {
-                                            logger.error("workCheck exception", e);
+                                            LogUtils.error("workCheck exception", e);
                                         }
                                         if(!member.isUse()) {
                                             PoolHelper.this.idleList.add(member);
@@ -126,13 +122,13 @@ public class PoolHelper<T>{
                                         PoolHelper.this.poolMemberAction.destroy(member.getMember());
                                     }
                                 }catch (Throwable e) {
-                                    logger.error("Pool workCheck exception", e);
+                                    LogUtils.error("Pool workCheck exception", e);
                                     try {
                                         if(member != null && member.getMember() != null) {
                                             PoolHelper.this.poolMemberAction.onWorkException(member.getMember(), e);
                                         }
                                     } catch (Throwable ex) {
-                                        logger.error("onWorkException callback failed", ex);
+                                        LogUtils.error("onWorkException callback failed", ex);
                                     }
                                 }
                                 //如果停止标记，并且当前再没有任务
@@ -144,7 +140,7 @@ public class PoolHelper<T>{
                             try {
                                 Thread.sleep(poolBaseInfo.getPerCheckTime());
                             } catch (InterruptedException e) {
-                                logger.warn("workCheck thread interrupted", e);
+                                LogUtils.warn("workCheck thread interrupted", e);
                                 break;
                             }
                         }//end while
@@ -285,7 +281,7 @@ public class PoolHelper<T>{
      */
     public synchronized void keepRun(T t){
         if(null == t){
-            logger.warn("PoolHelper:can not keepRun a null poolMember");
+            LogUtils.warn("PoolHelper:can not keepRun a null poolMember");
             return;
         }
         PoolMember<T> poolMember = runMap.get(t);
@@ -302,7 +298,7 @@ public class PoolHelper<T>{
      */
     public synchronized void close(T t) {
        if(null == t){
-            logger.warn("PoolHelper:can not close a null poolMember");
+            LogUtils.warn("PoolHelper:can not close a null poolMember");
             return;
        }
        PoolMember<T> poolMember = runMap.get(t);

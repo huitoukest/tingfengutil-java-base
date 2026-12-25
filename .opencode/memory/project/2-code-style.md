@@ -93,6 +93,15 @@ public interface Constants {
 }
 ```
 
+## 日志规范
+
+- 工程内所有代码（含测试）统一通过 `com.tingfeng.util.java.base.LogUtils` 输出日志。
+- 禁止直接使用 `org.slf4j.Logger` / `LoggerFactory`、Lombok `@Slf4j`、`org.apache.commons.logging.*`、`java.util.logging.*`，禁止用 `System.out/err.println` 或 `Throwable.printStackTrace()` 作为日志输出。
+- `LogUtils` 内部优先级：SLF4J 门面 -> Log4j 实现（工程存在 `slf4j-log4j12` 时）；工程缺少 SLF4J 对应类时回退到 JDK 标准输出（DEBUG/INFO/WARN 用 `System.out`，ERROR 用 `System.err` 并打印异常堆栈）。
+- 日志调用使用 `LogUtils.debug/info/warn/error`；异常使用 `LogUtils.error(msg, throwable)` / `debug(msg, throwable)` / `warn(msg, throwable)` 传入 Throwable。
+- `LogUtils` 的格式化重载使用 `String.format` 语义（`%s` 占位符），不要使用 SLF4J 的 `{}` 占位符。
+- 日志时间格式化复用 `DateFormat.FORMAT_YYYYMMDDHHMMSSSSS_THROUGH_LINE` 常量并通过工程内 `LocalDateUtils` 格式化，禁止重复定义日期格式串。
+
 ## 特殊约定
 
 | 约定 | 说明 |
@@ -103,7 +112,8 @@ public interface Constants {
 | Rabbit 模式 | 三参 -> 二参 -> 一参重载链 |
 | 转换方法命名 | `getAByB()` 或 `toXXX()`，视与哪个类更紧密 |
 | StringBuilder 池 | 用 `FixedPoolHelper` 复用 StringBuilder，避免频繁创建 |
-| 日志 | 统一通过 `LogUtils`，SLF4J 可用时委托，否则 fallback 到 System.out |
+| 日志 | 统一通过 `com.tingfeng.util.java.base.LogUtils`（SLF4J→Log4j，缺类回退 `System.out/err`），禁止直接使用 slf4j/@Slf4j/commons-logging/System.out，详见「日志规范」 |
+| 自研优先 | 所有常量与方法优先复用本工程已有实现：日期格式用 `DateFormat.FORMAT_*`，日期格式化/解析用 `DateUtils`/`LocalDateUtils`，字符串处理优先用 `StringUtils` 等；禁止重复定义已有常量或另写同类实现 |
 | 私有构造器 | 所有工具类必须有 `private XxxUtils() {}` |
 | 判空 | 优先用 `null == obj`（左侧常量）防御风格 |
 

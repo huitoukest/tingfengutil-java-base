@@ -1,13 +1,11 @@
 package com.tingfeng.util.java.base.pool;
 
+import com.tingfeng.util.java.base.LogUtils;
 import com.tingfeng.util.java.base.lang.exception.BaseException;
 
 import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.Callable;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * 一个简单的池工具，提供最大并发数和资源缓存等工具；
@@ -18,8 +16,6 @@ import org.slf4j.LoggerFactory;
  * @author huitoukest
  */
 public class SimplePoolHelper<T> implements AutoCloseable {
-    private static final Logger logger = LoggerFactory.getLogger(SimplePoolHelper.class);
-
     public static final int DEFAULT_MAX_THREAD_SIZE = 4;
     private final int maxThreadCount;
     private int useSize = 0;
@@ -147,7 +143,7 @@ public class SimplePoolHelper<T> implements AutoCloseable {
                         ((AutoCloseable) resource).close();
                     } catch (Exception e) {
                         // 记录异常，但不影响其他资源的关闭
-                        logger.warn("Failed to close resource", e);
+                        LogUtils.warn("Failed to close resource", e);
                     }
                 }
             }
@@ -158,7 +154,7 @@ public class SimplePoolHelper<T> implements AutoCloseable {
                         ((AutoCloseable) resource).close();
                     } catch (Exception e) {
                         // 记录异常，但不影响其他资源的关闭
-                        logger.warn("Failed to close resource", e);
+                        LogUtils.warn("Failed to close resource", e);
                     }
                 }
             }

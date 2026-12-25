@@ -1,6 +1,7 @@
 package com;
 
 
+import com.tingfeng.util.java.base.LogUtils;
 import com.tingfeng.util.java.base.lang.exception.BaseException;
 import com.tingfeng.util.java.base.lang.inter.voidfunction.FunctionVOne;
 import com.tingfeng.util.java.base.lang.support.ReflectUtils;
@@ -42,7 +43,7 @@ public class BaseTest {
                 Thread.currentThread().interrupt();
             }
         }
-        System.out.println("use time:" + (System.currentTimeMillis() - startTime));
+        LogUtils.info("use time:" + (System.currentTimeMillis() - startTime));
     }
 
 

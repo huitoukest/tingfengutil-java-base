@@ -1,5 +1,6 @@
 package com.tingfeng.util.java.base.bean.copier;
 
+import com.tingfeng.util.java.base.LogUtils;
 import com.tingfeng.util.java.base.bean.BeanUtils;
 import com.tingfeng.util.java.base.bean.converter.ConditionConverter;
 import com.tingfeng.util.java.base.bean.converter.Converter;
@@ -7,7 +8,6 @@ import com.tingfeng.util.java.base.bean.converter.ConverterRegistry;
 import com.tingfeng.util.java.base.cache.SimpleCacheHelper;
 import com.tingfeng.util.java.base.lang.base.UnionKey;
 import com.tingfeng.util.java.base.lang.exception.BaseException;
-import lombok.extern.slf4j.Slf4j;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.ParameterizedType;
@@ -35,7 +35,6 @@ import java.util.UUID;
  *
  * @author huitoukest
  */
-@Slf4j
 public class BeanCopier {
 
     /** BeanDesc 缓存，key = UnionKey(class, class)，容量512 */
@@ -251,8 +250,8 @@ public class BeanCopier {
                                             buildConversionErrorMessage(propName, value, targetPropertyType), e);
                                 }
                                 // ignoreNoMatchConverterError=true → 跳过该属性
-                                if (log.isDebugEnabled()) {
-                                    log.debug(buildConversionErrorMessage(propName, value, targetPropertyType) + ", skipping", e);
+                                if (LogUtils.isDebugEnabled()) {
+                                    LogUtils.debug(buildConversionErrorMessage(propName, value, targetPropertyType) + ", skipping", e);
                                 }
                                 continue;
                             }
@@ -265,8 +264,8 @@ public class BeanCopier {
             boolean setSuccess = targetDesc.setPropertyValue(target, propName, value);
             if (!setSuccess) {
                 // 赋值失败 → 跳过该属性
-                if (log.isDebugEnabled()) {
-                    log.debug("Property setting failed: " + propName + ", skipping");
+                if (LogUtils.isDebugEnabled()) {
+                    LogUtils.debug("Property setting failed: " + propName + ", skipping");
                 }
             }
         }
@@ -730,8 +729,8 @@ public class BeanCopier {
             CopyOptions options, int depth) {
         // 深度超限，降级返回原始值
         if (depth > MAX_NESTED_DEPTH) {
-            if (log.isDebugEnabled()) {
-                log.debug("Nested conversion depth limit exceeded ({}), returning original value", MAX_NESTED_DEPTH);
+            if (LogUtils.isDebugEnabled()) {
+                LogUtils.debug("Nested conversion depth limit exceeded (" + MAX_NESTED_DEPTH + "), returning original value");
             }
             return value;
         }
@@ -751,8 +750,8 @@ public class BeanCopier {
                 return BeanUtils.toBean(mapValue, targetPropertyType, options);
             } catch (Exception e) {
                 // 嵌套转换失败，降级返回原始值
-                if (log.isDebugEnabled()) {
-                    log.debug("Nested Map→Bean conversion failed, returning original value", e);
+                if (LogUtils.isDebugEnabled()) {
+                    LogUtils.debug("Nested Map→Bean conversion failed, returning original value", e);
                 }
                 return value;
             }
@@ -802,8 +801,8 @@ public class BeanCopier {
                 return convertedList;
             } catch (Exception e) {
                 // 嵌套转换失败，降级返回原始 List
-                if (log.isDebugEnabled()) {
-                    log.debug("Nested List element conversion failed, returning original value", e);
+                if (LogUtils.isDebugEnabled()) {
+                    LogUtils.debug("Nested List element conversion failed, returning original value", e);
                 }
                 return value;
             }

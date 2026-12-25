@@ -1,5 +1,7 @@
 package com.tingfeng.util.java.base.net.cookie;
 
+import com.tingfeng.util.java.base.datetime.DateFormat;
+
 import java.net.URI;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -31,9 +33,11 @@ public final class Cookie {
     private static final DateTimeFormatter JAVA_DATE =
             DateTimeFormatter.ofPattern("EEE MMM dd HH:mm:ss zzz yyyy", Locale.US);
     private static final DateTimeFormatter ISO_UTC =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).withZone(ZoneOffset.UTC);
+            DateTimeFormatter.ofPattern(DateFormat.FORMAT_YYYYMMDDTHHMMSSZ_THROUGH_LINE, Locale.US)
+                    .withZone(ZoneOffset.UTC);
     private static final DateTimeFormatter SIMPLE_UTC =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US).withZone(ZoneOffset.UTC);
+            DateTimeFormatter.ofPattern(DateFormat.FORMAT_YYYYMMDDHHMMSS_THROUGH_LINE, Locale.US)
+                    .withZone(ZoneOffset.UTC);
 
     private final String name;
     private final String value;

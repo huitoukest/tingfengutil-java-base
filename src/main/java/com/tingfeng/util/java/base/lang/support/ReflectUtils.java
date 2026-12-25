@@ -1,5 +1,6 @@
 package com.tingfeng.util.java.base.lang.support;
 
+import com.tingfeng.util.java.base.LogUtils;
 import com.tingfeng.util.java.base.common.constant.PrimitiveType;
 
 import java.lang.reflect.Field;
@@ -89,7 +90,7 @@ public class ReflectUtils {
         try {
             entityClass = Class.forName(objClass);
         } catch (ClassNotFoundException e) {
-            e.printStackTrace();
+            LogUtils.error("加载类失败: " + objClass, e);
         }
         return entityClass;
     }

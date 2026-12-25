@@ -4,6 +4,7 @@ import java.io.*;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 
+import com.tingfeng.util.java.base.LogUtils;
 import com.tingfeng.util.java.base.file.strategy.FileCopyStrategy;
 import com.tingfeng.util.java.base.file.strategy.ProgressCallback;
 import com.tingfeng.util.java.base.file.strategy.ChannelCopyStrategy;
@@ -11,16 +12,12 @@ import com.tingfeng.util.java.base.lang.exception.BaseException;
 import com.tingfeng.util.java.base.lang.exception.StreamCloseException;
 import com.tingfeng.util.java.base.lang.inter.PercentActionCallBackI;
 import com.tingfeng.util.java.base.lang.inter.RateCallBackI;
-import org.apache.commons.logging.Log;
-import org.apache.commons.logging.LogFactory;
 
 /**
  * 文件拷贝操作实现。
  * <p>包级私有，不对外暴露。通过 {@link FileUtils} 对外提供统一 API。</p>
  */
 class FileCopyOps {
-
-	private static final Log logger = LogFactory.getLog(FileCopyOps.class);
 
 	// ==================== Channel 拷贝 ====================
 
@@ -198,14 +195,14 @@ class FileCopyOps {
 		// 判断源文件是否存在
 		if (!srcFile.exists()) {
 			msg = "源文件：" + srcFileName + "不存在！";
-			if (logger.isInfoEnabled()) {
-				logger.info(msg);
+			if (LogUtils.isInfoEnabled()) {
+				LogUtils.info(msg);
 			}
 			return false;
 		} else if (!srcFile.isFile()) {
 			msg = "复制文件失败，源文件：" + srcFileName + "不是一个文件！";
-			if (logger.isInfoEnabled()) {
-				logger.info(msg);
+			if (LogUtils.isInfoEnabled()) {
+				LogUtils.info(msg);
 			}
 			return false;
 		}
@@ -242,7 +239,7 @@ class FileCopyOps {
 			System.gc();
 			return true;
 		} catch (Throwable e) {
-			logger.error(e);
+			LogUtils.error("复制文件失败：" + srcFileName + " -> " + destFileName, e);
 			return false;
 		} finally {
 			try {
@@ -253,7 +250,7 @@ class FileCopyOps {
 					in.close();
 				}
 			} catch (Throwable e) {
-				logger.error(e);
+				LogUtils.error("关闭文件流失败：" + srcFileName + " -> " + destFileName, e);
 			}
 		}
 	}
@@ -275,11 +272,11 @@ class FileCopyOps {
 		File srcDir = new File(srcDirName);
 		if (!srcDir.exists()) {
 			msg = "复制目录失败：源目录" + srcDirName + "不存在！";
-			logger.info(msg);
+			LogUtils.info(msg);
 			return false;
 		} else if (!srcDir.isDirectory()) {
 			msg = "复制目录失败：" + srcDirName + "不是目录！";
-			logger.info(msg);
+			LogUtils.info(msg);
 			return false;
 		}
 
@@ -295,16 +292,16 @@ class FileCopyOps {
 				new File(destDirName).delete();
 			} else {
 				msg = "复制目录失败：目的目录" + destDirName + "已存在！";
-				if (logger.isInfoEnabled()) {
-					logger.info(msg);
+				if (LogUtils.isInfoEnabled()) {
+					LogUtils.info(msg);
 				}
 				return false;
 			}
 		} else {
 			// 创建目的目录
 			if (!destDir.mkdirs()) {
-				if (logger.isInfoEnabled()) {
-					logger.info("复制目录失败：创建目的目录失败！");
+				if (LogUtils.isInfoEnabled()) {
+					LogUtils.info("复制目录失败：创建目的目录失败！");
 				}
 				return false;
 			}
@@ -327,8 +324,8 @@ class FileCopyOps {
 		}
 		if (!flag) {
 			msg = "复制目录" + srcDirName + "至" + destDirName + "失败！";
-			if (logger.isInfoEnabled()) {
-				logger.info(msg);
+			if (LogUtils.isInfoEnabled()) {
+				LogUtils.info(msg);
 			}
 			return false;
 		} else {

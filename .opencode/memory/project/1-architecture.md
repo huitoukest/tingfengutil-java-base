@@ -12,9 +12,8 @@
 | Java            | 1.8     | 编译/源码级别                                    |
 | Maven           | 3.x     | 构建管理                                       |
 | JUnit           | 4.12    | 单元测试                                       |
-| SLF4J + Log4j   | 1.7.25  | 日志门面（provided）                             |
-| Lombok          | 1.18.24 | 代码生成（provided）                             |
-| commons-logging | 1.2     | 废弃，后面统一使用SLF4J |
+| SLF4J + Log4j   | 1.7.25  | 日志门面 + 实现（provided，仅 `LogUtils` 内部使用）           |
+| Lombok          | 1.18.24 | 代码生成（provided，数据类注解；禁止 `@Slf4j`）                |
 | fastjson        | 1.2.49  | 仅测试使用                                      |
 
 ## 物理结构

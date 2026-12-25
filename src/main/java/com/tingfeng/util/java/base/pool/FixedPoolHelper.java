@@ -1,5 +1,6 @@
 package com.tingfeng.util.java.base.pool;
 
+import com.tingfeng.util.java.base.LogUtils;
 import com.tingfeng.util.java.base.lang.exception.BaseException;
 import com.tingfeng.util.java.base.lang.inter.returnfunction.FunctionROne;
 import com.tingfeng.util.java.base.lang.inter.voidfunction.FunctionVOne;
@@ -7,9 +8,6 @@ import com.tingfeng.util.java.base.lang.inter.voidfunction.FunctionVOne;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * 固定大小的简单的池对象，效率较高
@@ -20,8 +18,6 @@ import org.slf4j.LoggerFactory;
  * @author huitoukest
  */
 public class FixedPoolHelper<T> implements AutoCloseable {
-    private static final Logger logger = LoggerFactory.getLogger(FixedPoolHelper.class);
-
     /**
      * 默认最大线程池大小
      */
@@ -156,7 +152,7 @@ public class FixedPoolHelper<T> implements AutoCloseable {
                         ((AutoCloseable) resource).close();
                     } catch (Exception e) {
                         // 记录异常，但不影响其他资源的关闭
-                        logger.warn("Failed to close resource", e);
+                        LogUtils.warn("Failed to close resource", e);
                     }
                 }
             }

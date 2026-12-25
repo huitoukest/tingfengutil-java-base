@@ -8,7 +8,6 @@ import com.tingfeng.util.java.base.bean.copier.MapValueProvider;
 import com.tingfeng.util.java.base.bean.copier.PropertyResult;
 import com.tingfeng.util.java.base.bean.copier.ValueProvider;
 import com.tingfeng.util.java.base.lang.exception.BaseException;
-import lombok.extern.slf4j.Slf4j;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -37,7 +36,6 @@ import java.util.Map;
  *
  * @author huitoukest
  */
-@Slf4j
 public final class BeanUtils {
 
     /**

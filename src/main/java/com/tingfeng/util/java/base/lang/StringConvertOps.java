@@ -1,5 +1,6 @@
 package com.tingfeng.util.java.base.lang;
 
+import com.tingfeng.util.java.base.LogUtils;
 import com.tingfeng.util.java.base.array.ArrayUtils;
 import com.tingfeng.util.java.base.common.constant.Constants;
 import com.tingfeng.util.java.base.lang.base.TrieNode;
@@ -228,7 +229,7 @@ class StringConvertOps {
             try {
                 trem = URLDecoder.decode(url, encoding);
             } catch (UnsupportedEncodingException e) {
-                e.printStackTrace();
+                LogUtils.error("URL解码失败: " + url + ", encoding=" + encoding, e);
             }
         }
         return trem;
@@ -269,7 +270,7 @@ class StringConvertOps {
                 return_value = URLEncoder.encode(src, encoding);
             }
         } catch (UnsupportedEncodingException e) {
-            e.printStackTrace();
+            LogUtils.error("URL编码失败: " + src + ", encoding=" + encoding, e);
             return_value = src;
         }
         return return_value;

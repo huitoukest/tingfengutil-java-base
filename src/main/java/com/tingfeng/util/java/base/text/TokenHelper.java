@@ -5,8 +5,6 @@ import com.tingfeng.util.java.base.lang.Base64Utils;
 import com.tingfeng.util.java.base.crypto.MessageDigestUtils;
 import com.tingfeng.util.java.base.lang.StringUtils;
 import com.tingfeng.util.java.base.pool.FixedPoolHelper;
-import org.apache.commons.logging.Log;
-import org.apache.commons.logging.LogFactory;
 
 import java.nio.charset.Charset;
 import java.util.ArrayList;

@@ -1,34 +1,62 @@
 package com.tingfeng.util.java.base;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import com.tingfeng.util.java.base.datetime.DateFormat;
+import com.tingfeng.util.java.base.datetime.LocalDateUtils;
+
+import java.io.PrintStream;
+import java.time.LocalDateTime;
+import java.util.Locale;
 
 /**
  * 日志工具类
  * <p>
- * 自动检测 slf4j 是否可用：
- * - 有 slf4j：委托给 slf4j
- * - 无 slf4j：使用 System.out
+ * 统一日志门面：
+ * - SLF4J 可用时：委托给 SLF4J（工程内由 slf4j-log4j12 绑定到 Log4j）
+ * - SLF4J 不可用时：回退到 JDK 标准输出（DEBUG/INFO/WARN 用 System.out，ERROR 用 System.err）
  * <p>
  * 提供场景化日志方法和通用日志方法
  */
 public final class LogUtils {
 
-    private static final boolean HAS_SLF4J;
-    private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS");
+    private static final String SLF4J_LOGGER_CLASS = "org.slf4j.Logger";
 
-    private static org.slf4j.Logger slf4jLogger;
+    private static final String PARAM_SEPARATOR = ", ";
+    private static final String PARAMS_SUFFIX_PREFIX = " with params: ";
+    private static final String TAG_FORMAT = "[%s] %s";
+
+    private static final String METHOD_ENTER_PATTERN = "[ENTER] %s.%s()%s";
+    private static final String METHOD_RETURN_PATTERN = "[RETURN] %s.%s() => %s";
+    private static final String BIZ_PATTERN = "[BIZ] %s";
+    private static final String PERF_PATTERN = "[PERF] %s took %d ms";
+    private static final String PERF_SLOW_PATTERN = "[PERF] %s took %d ms (slow)";
+    private static final long SLOW_OPERATION_THRESHOLD_MS = 1000L;
+
+    private static final boolean HAS_SLF4J;
+    private static final org.slf4j.Logger SLF4J_LOGGER;
 
     static {
         HAS_SLF4J = checkSlf4j();
-        if (HAS_SLF4J) {
-            slf4jLogger = org.slf4j.LoggerFactory.getLogger(LogUtils.class);
+        SLF4J_LOGGER = HAS_SLF4J ? org.slf4j.LoggerFactory.getLogger(LogUtils.class) : null;
+    }
+
+    private enum Level {
+        DEBUG,
+        INFO,
+        WARN,
+        ERROR;
+
+        String tag() {
+            return "[" + name() + "]";
+        }
+
+        PrintStream fallbackStream() {
+            return this == ERROR ? System.err : System.out;
         }
     }
 
     private static boolean checkSlf4j() {
         try {
-            Class.forName("org.slf4j.Logger");
+            Class.forName(SLF4J_LOGGER_CLASS);
             return true;
         } catch (ClassNotFoundException e) {
             return false;
@@ -37,24 +65,28 @@ public final class LogUtils {
 
     // ==================== 基础日志方法 ====================
 
+    public static boolean isDebugEnabled() {
+        return !HAS_SLF4J || SLF4J_LOGGER.isDebugEnabled();
+    }
+
+    public static boolean isInfoEnabled() {
+        return !HAS_SLF4J || SLF4J_LOGGER.isInfoEnabled();
+    }
+
     public static void debug(String msg) {
-        if (HAS_SLF4J) {
-            slf4jLogger.debug(msg);
-        } else {
-            System.out.println(format("[DEBUG]", msg));
-        }
+        logInternal(Level.DEBUG, msg, null);
     }
 
     public static void debug(String format, Object... args) {
         debug(String.format(format, args));
     }
 
+    public static void debug(String msg, Throwable t) {
+        logInternal(Level.DEBUG, msg, t);
+    }
+
     public static void info(String msg) {
-        if (HAS_SLF4J) {
-            slf4jLogger.info(msg);
-        } else {
-            System.out.println(format("[INFO]", msg));
-        }
+        logInternal(Level.INFO, msg, null);
     }
 
     public static void info(String format, Object... args) {
@@ -62,23 +94,19 @@ public final class LogUtils {
     }
 
     public static void warn(String msg) {
-        if (HAS_SLF4J) {
-            slf4jLogger.warn(msg);
-        } else {
-            System.out.println(format("[WARN]", msg));
-        }
+        logInternal(Level.WARN, msg, null);
     }
 
     public static void warn(String format, Object... args) {
         warn(String.format(format, args));
     }
 
+    public static void warn(String msg, Throwable t) {
+        logInternal(Level.WARN, msg, t);
+    }
+
     public static void error(String msg) {
-        if (HAS_SLF4J) {
-            slf4jLogger.error(msg);
-        } else {
-            System.err.println(format("[ERROR]", msg));
-        }
+        logInternal(Level.ERROR, msg, null);
     }
 
     public static void error(String format, Object... args) {
@@ -86,12 +114,7 @@ public final class LogUtils {
     }
 
     public static void error(String msg, Throwable t) {
-        if (HAS_SLF4J) {
-            slf4jLogger.error(msg, t);
-        } else {
-            System.err.println(format("[ERROR]", msg));
-            t.printStackTrace(System.err);
-        }
+        logInternal(Level.ERROR, msg, t);
     }
 
     // ==================== 场景化日志方法 ====================
@@ -100,22 +123,24 @@ public final class LogUtils {
      * 方法入口日志
      */
     public static void methodEnter(String className, String method, Object... params) {
-        String paramsStr = params.length > 0 ? " with params: " + formatParams(params) : "";
-        debug("[ENTER] %s.%s()%s", className, method, paramsStr);
+        String paramsInfo = (params == null || params.length == 0)
+                ? ""
+                : PARAMS_SUFFIX_PREFIX + formatParams(params);
+        debug(String.format(METHOD_ENTER_PATTERN, className, method, paramsInfo));
     }
 
     /**
      * 方法返回日志
      */
     public static void methodReturn(String className, String method, Object result) {
-        debug("[RETURN] %s.%s() => %s", className, method, result);
+        debug(String.format(METHOD_RETURN_PATTERN, className, method, result));
     }
 
     /**
      * 业务操作日志
      */
     public static void biz(String msg) {
-        info("[BIZ] %s", msg);
+        info(String.format(BIZ_PATTERN, msg));
     }
 
     public static void biz(String format, Object... args) {
@@ -126,53 +151,99 @@ public final class LogUtils {
      * 性能日志
      */
     public static void performance(String operation, long costMs) {
-        if (costMs > 1000) {
-            warn("[PERF] %s took %d ms (slow)", operation, costMs);
+        if (costMs > SLOW_OPERATION_THRESHOLD_MS) {
+            warn(String.format(PERF_SLOW_PATTERN, operation, costMs));
         } else {
-            debug("[PERF] %s took %d ms", operation, costMs);
+            debug(String.format(PERF_PATTERN, operation, costMs));
         }
     }
 
     /**
      * 调试日志（带标签）
      */
-    public static void debug(String tag, String msg) {
-        debug("[%s] %s", tag, msg);
+    public static void debugWithTag(String tag, String msg) {
+        debug(String.format(TAG_FORMAT, tag, msg));
     }
 
     /**
      * 调试日志（带标签和格式化）
      */
-    public static void debug(String tag, String format, Object... args) {
-        debug(String.format("[%s] " + format, tag, args));
+    public static void debugWithTag(String tag, String format, Object... args) {
+        debug(String.format(TAG_FORMAT, tag, String.format(format, args)));
     }
 
     /**
      * 通用的带级别前缀的日志
      */
     public static void log(String level, String msg) {
-        switch (level.toUpperCase()) {
-            case "DEBUG":
-                debug(msg);
-                break;
-            case "INFO":
-                info(msg);
-                break;
-            case "WARN":
-                warn(msg);
-                break;
-            case "ERROR":
-                error(msg);
-                break;
-            default:
-                info(msg);
-        }
+        logInternal(parseLevel(level), msg, null);
     }
 
     // ==================== 私有辅助方法 ====================
 
-    private static String format(String level, String msg) {
-        return String.format("%s [%s] %s", DATE_FORMAT.format(new Date()), level, msg);
+    private static void logInternal(Level level, String msg, Throwable t) {
+        if (!HAS_SLF4J) {
+            PrintStream stream = level.fallbackStream();
+            stream.println(format(level, msg));
+            if (t != null) {
+                t.printStackTrace(stream);
+            }
+            return;
+        }
+        logToSlf4j(level, msg, t);
+    }
+
+    private static void logToSlf4j(Level level, String msg, Throwable t) {
+        switch (level) {
+            case DEBUG:
+                if (t == null) {
+                    SLF4J_LOGGER.debug(msg);
+                } else {
+                    SLF4J_LOGGER.debug(msg, t);
+                }
+                break;
+            case INFO:
+                if (t == null) {
+                    SLF4J_LOGGER.info(msg);
+                } else {
+                    SLF4J_LOGGER.info(msg, t);
+                }
+                break;
+            case WARN:
+                if (t == null) {
+                    SLF4J_LOGGER.warn(msg);
+                } else {
+                    SLF4J_LOGGER.warn(msg, t);
+                }
+                break;
+            case ERROR:
+                if (t == null) {
+                    SLF4J_LOGGER.error(msg);
+                } else {
+                    SLF4J_LOGGER.error(msg, t);
+                }
+                break;
+            default:
+                throw new IllegalArgumentException("Unsupported log level: " + level);
+        }
+    }
+
+    private static Level parseLevel(String level) {
+        if (level != null) {
+            String normalized = level.trim().toUpperCase(Locale.ROOT);
+            for (Level candidate : Level.values()) {
+                if (candidate.name().equals(normalized)) {
+                    return candidate;
+                }
+            }
+        }
+        return Level.INFO;
+    }
+
+    private static String format(Level level, String msg) {
+        String dateTime = LocalDateUtils.getDateString(
+                LocalDateTime.now(), DateFormat.FORMAT_YYYYMMDDHHMMSSSSS_THROUGH_LINE);
+        return dateTime + " " + level.tag() + " " + msg;
     }
 
     private static String formatParams(Object... params) {
@@ -182,10 +253,9 @@ public final class LogUtils {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < params.length; i++) {
             if (i > 0) {
-                sb.append(", ");
+                sb.append(PARAM_SEPARATOR);
             }
-            Object p = params[i];
-            sb.append(p == null ? "null" : p.toString());
+            sb.append(params[i]);
         }
         return sb.toString();
     }

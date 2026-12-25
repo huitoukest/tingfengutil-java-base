@@ -18,7 +18,8 @@
 - 🔴 **部分接口保留 I 前缀/后缀** — 如 IEnum, ConvertI。新接口统一不要 `I`
 - 🔴 **部分文件使用 Tab 缩进** — 新旧文件混用。修改时统一改为 4 空格
 - 🔴 **pom.xml 版本锁定** — Java 1.8、Lombok 1.18.24、SLF4J 1.7.25 等关键版本不可随意升级
-- 🔴 **commons-logging 1.2 仅 WebServiceUtils 使用** — 新增代码应避免引入更多第三方依赖
+- 🔴 **日志统一通过 `com.tingfeng.util.java.base.LogUtils`** — 禁止直接使用 slf4j/`@Slf4j`/commons-logging/`System.out/err`/`printStackTrace()`；LogUtils 内部优先 SLF4J→Log4j，缺类回退 `System.out/err`
+- 🔴 **常量与方法优先复用本工程实现** — 日期格式用 `DateFormat.FORMAT_*` 常量，格式化/解析用 `DateUtils`/`LocalDateUtils`，禁止重复定义格式串或另写同类方法
 - 🔴 **WebServiceUtils 有重试逻辑** — postToWebService 递归重试，注意递归深度
 
 - 🔴 **`ReadWriteArrayList.removeIf()` 无效** — 因其 `iterator()` 返回 `new ArrayList<>(list)` 快照副本，继承自 `Collection` 默认实现的 `removeIf()` 操作的是副本而非底层列表。应使用索引逆序遍历 + `remove(int)` 替代

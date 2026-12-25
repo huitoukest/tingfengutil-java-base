@@ -1,5 +1,6 @@
 package com.tingfeng.util.java.base.math.base;
 
+import com.tingfeng.util.java.base.LogUtils;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -44,7 +45,7 @@ public class FractionOptimizationTest {
                         }
                     }
                 } catch (Exception e) {
-                    System.err.println("线程执行异常: " + e.getMessage());
+                    LogUtils.error("线程执行异常: " + e.getMessage(), e);
                 } finally {
                     latch.countDown();
                 }
