@@ -16,7 +16,7 @@
 | 9 | `concurrent` | concurrent | ✅ 已完成 | NamedThreadFactory 线程命名由 String.format 改为直接拼接（避免 Formatter 开销）；线程池/限频/ThreadLocal 已采用原子窗口与命名工厂，复核通过 |
 | 10 | `pool` | pool | ✅ 已完成 | 池实现热路径已为高性能设计，本轮不改核心；定位 `testUnboundedQueueQueueFirstNeverExceedsCore` 失败根因：测试未等待 w1 入队就启动 w2，调度竞争导致 FIFO 断言不稳定，已改为按序确认入队；Policy 连续回归通过；等待断言由 2s 放宽至 5s |
 | 11 | `cache` | cache | ✅ 已完成（复核） | SimpleCacheHelper 269 行、条目模型/枚举/Supplier 小而内聚，无 >500 行工具类；get 无锁路径与驱逐锁边界清晰，驱逐扫描 O(maxSize) 属既定语义且测试覆盖，本轮无安全高收益改动 |
-| 12 | `bean` | bean、converter、copier | 待办 | BeanCopier/转换器注册表 |
+| 12 | `bean` | bean、converter、copier | ✅ 已完成（复核） | BeanUtils 786 行已是纯门面（委托 BeanCopier/BeanDesc/ConverterUtils），Ops/引擎分层清晰；转换器注册表与 BeanCopier/BeanDesc 已使用 ConcurrentHashMap + SimpleCacheHelper 缓存反射元数据，错误路径 String.format 非热点；无安全高收益改动 |
 | 13 | `io` | io、cache、cache.store、cache.exception | 待办 | 旧缓存流收口 + IOUtils 性能 |
 | 14 | `file` | file、strategy、csv | 待办 | FileCopyOps/CSV |
 | 15 | `retry` | retry、strategies | 待办 | 退避/等待策略 |
