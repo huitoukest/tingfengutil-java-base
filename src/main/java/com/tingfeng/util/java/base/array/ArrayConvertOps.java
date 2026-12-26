@@ -80,7 +80,11 @@ final class ArrayConvertOps {
 		if (array == null || mapper == null) {
 			return null;
 		}
-		return Arrays.stream(array).map(mapper).toArray(arrayFactory);
+		T[] result = arrayFactory.apply(array.length);
+		for (int i = 0; i < array.length; i++) {
+			result[i] = mapper.apply(array[i]);
+		}
+		return result;
 	}
 
     /**
@@ -97,7 +101,11 @@ final class ArrayConvertOps {
 		if (array == null || mapper == null) {
 			return null;
 		}
-		return Arrays.stream(array).map(mapper).toArray(i -> (T[]) Array.newInstance(targetComponentType, i));
+		T[] result = (T[]) Array.newInstance(targetComponentType, array.length);
+		for (int i = 0; i < array.length; i++) {
+			result[i] = mapper.apply(array[i]);
+		}
+		return result;
 	}
 
     /**

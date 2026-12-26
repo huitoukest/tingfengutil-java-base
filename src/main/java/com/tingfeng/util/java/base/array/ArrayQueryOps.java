@@ -489,7 +489,16 @@ final class ArrayQueryOps {
 		if (array == null || predicate == null) {
 			return null;
 		}
-		return Arrays.stream(array).filter(predicate).toArray(i -> (T[]) Array.newInstance(array.getClass().getComponentType(), i));
+		Class<?> componentType = array.getClass().getComponentType();
+		T[] buffer = (T[]) Array.newInstance(componentType, array.length);
+		int count = 0;
+		for (int i = 0; i < array.length; i++) {
+			T element = array[i];
+			if (predicate.test(element)) {
+				buffer[count++] = element;
+			}
+		}
+		return count == buffer.length ? buffer : Arrays.copyOf(buffer, count);
 	}
 
     /**
