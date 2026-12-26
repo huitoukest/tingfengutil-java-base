@@ -1,4 +1,4 @@
-package com.tingfeng.util.java.base.io;
+package com.tingfeng.util.java.base.cache;
 
 /**
  * 缓存读取接口：按块索引读取缓存数据

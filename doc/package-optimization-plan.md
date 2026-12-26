@@ -15,9 +15,9 @@
 | 8 | `crypto` | crypto、digest、AlgorithmType、EncryptionUtils | ✅ 已完成 | MD5Strategy/SHAStrategy 由每次 MessageDigest.getInstance 改为复用 DigestPoolHolder 固定摘要池（池化复用、语义不变）；其余策略/门面结构合规 |
 | 9 | `concurrent` | concurrent | ✅ 已完成 | NamedThreadFactory 线程命名由 String.format 改为直接拼接（避免 Formatter 开销）；线程池/限频/ThreadLocal 已采用原子窗口与命名工厂，复核通过 |
 | 10 | `pool` | pool | ✅ 已完成 | 池实现热路径已为高性能设计，本轮不改核心；定位 `testUnboundedQueueQueueFirstNeverExceedsCore` 失败根因：测试未等待 w1 入队就启动 w2，调度竞争导致 FIFO 断言不稳定，已改为按序确认入队；Policy 连续回归通过；等待断言由 2s 放宽至 5s |
-| 11 | `cache` | cache | ✅ 已完成（复核） | SimpleCacheHelper 269 行、条目模型/枚举/Supplier 小而内聚，无 >500 行工具类；get 无锁路径与驱逐锁边界清晰，驱逐扫描 O(maxSize) 属既定语义且测试覆盖，本轮无安全高收益改动 |
+| 11 | `cache` | cache | ✅ 已完成 | SimpleCacheHelper/条目模型/缓存枚举/Supplier + 通用块缓存抽象 CacheReader/CacheWriter + FileRangeCache（原 io 包迁入）；cache 包零项目依赖，io.RangeCachingInputStream 单向依赖 cache |
 | 12 | `bean` | bean、converter、copier | ✅ 已完成（复核） | BeanUtils 786 行已是纯门面（委托 BeanCopier/BeanDesc/ConverterUtils），Ops/引擎分层清晰；转换器注册表与 BeanCopier/BeanDesc 已使用 ConcurrentHashMap + SimpleCacheHelper 缓存反射元数据，错误路径 String.format 非热点；无安全高收益改动 |
-| 13 | `io` | io、cache、cache.store、cache.exception | ✅ 复核完成（有遗留） | IOUtils 唯一门面 + 包级私有 Stream*Ops + LineIterator 已落地；流/缓存实现已含缓冲、限速、异步背压；旧 io 根缓存栈（RangeCachingInputStream/FileRangeCache/CacheReader/CacheWriter）保留兼容，记入后续专项迁移到 io.cache |
+| 13 | `io` | io、cache、cache.store、cache.exception | ✅ 已完成 | IOUtils 唯一门面 + 包级私有 Stream*Ops + LineIterator；通用缓存抽象/文件实现（CacheReader/CacheWriter/FileRangeCache）归位顶层 cache 包，io 仅保留流式适配 RangeCachingInputStream（依赖方向 io→cache） |
 | 14 | `file` | file、strategy、csv | ✅ 复核完成 | FileUtils 门面 + 包级私有 File*Ops/strategy 已符合规范；拷贝策略使用固定缓冲/Channel 零拷贝、异步背压与进度回调；CSV 复用 BeanCopier 转换；本轮复核无安全高收益改动 |
 | 15 | `retry` | retry、strategies | ✅ 复核完成 | RetryUtils 门面 + RetryerBuilder/Retryer 职责清晰；退避/等待/停止策略均为独立小类（O(1) 计算，无共享可变状态）；本轮复核无改动 |
 | 16 | `version` | version | ✅ 复核完成 | VersionUtils 门面 + VersionParser SPI + PatternVersionParser（编译一次 Pattern 复用）；文件均 <200 行，结构清晰；本轮复核无改动 |

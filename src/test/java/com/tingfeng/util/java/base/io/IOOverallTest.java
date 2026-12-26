@@ -1,5 +1,8 @@
 package com.tingfeng.util.java.base.io;
 
+import com.tingfeng.util.java.base.cache.CacheReader;
+import com.tingfeng.util.java.base.cache.CacheWriter;
+
 import org.junit.Assert;
 import org.junit.Test;
 

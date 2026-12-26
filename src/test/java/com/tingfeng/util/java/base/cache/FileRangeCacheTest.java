@@ -1,4 +1,4 @@
-package com.tingfeng.util.java.base.io;
+package com.tingfeng.util.java.base.cache;
 
 import org.junit.After;
 import org.junit.Assert;

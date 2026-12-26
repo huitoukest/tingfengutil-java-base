@@ -1,4 +1,4 @@
-package com.tingfeng.util.java.base.io;
+package com.tingfeng.util.java.base.cache;
 
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;

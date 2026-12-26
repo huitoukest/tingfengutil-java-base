@@ -1,5 +1,9 @@
 package com.tingfeng.util.java.base.io;
 
+import com.tingfeng.util.java.base.cache.CacheReader;
+import com.tingfeng.util.java.base.cache.CacheWriter;
+import com.tingfeng.util.java.base.cache.FileRangeCache;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;

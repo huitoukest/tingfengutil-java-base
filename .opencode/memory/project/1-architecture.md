@@ -33,7 +33,7 @@ com.tingfeng.util.java.base/
 ├── crypto/                           ← 加解密/哈希 + EncryptionUtils + EncryptionAlgorithmType + AlgorithmType + digest/
 ├── concurrent/                       ← 并发线程工具（NamedThreadFactory 包级私有）
 ├── pool/                             ← 通用资源池
-├── cache/                            ← SimpleCacheHelper + CacheSupplier（原 lang.fun）+ 缓存条目模型（原 cache.base）+ CacheType
+├── cache/                            ← SimpleCacheHelper + CacheSupplier + 缓存条目模型 + CacheType + CacheReader/CacheWriter/FileRangeCache（通用块缓存）
 ├── bean/                             ← BeanUtils + CommonType + converter/ + copier/
 ├── io/
 │   ├── IOUtils（统一 public 门面）+ LineIterator + 包级私有 Stream*Ops
@@ -69,5 +69,5 @@ com.tingfeng.util.java.base/
 
 - 按 `Utils + Ops` 拆分剩余大工具类：`EnumUtils`、`DateUtils`、`GisUtils`、`CollectionUtils` 等，并同步做性能优化；逐包计划见 `doc/package-optimization-plan.md`（已完成 `support` 任务：TestUtils 拆门面+Ops、LogUtils 惰性格式化）。
 - `net.soap.impl` 仍被 `net.soap` 根包直接引用（9 个实现类型），后续收紧为单一引擎入口 + SPI。
-- `io` 根包旧缓存流（`RangeCachingInputStream`/`FileRangeCache`/`CacheReader`/`CacheWriter`）与 `io.cache` 新栈并存，后续合并/废弃旧栈。
+- `io.RangeCachingInputStream`（流）与 `cache.{CacheReader,CacheWriter,FileRangeCache}`（通用块缓存）已分层；`io.cache` 新缓存流栈并存，后续可统一迁移。
 - 持续维护各公开包的 `package-info.java` 与 `ArchitectureBoundaryTest`（新增包/依赖时同步边界约束）。

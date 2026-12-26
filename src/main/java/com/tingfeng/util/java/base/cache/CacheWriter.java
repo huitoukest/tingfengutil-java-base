@@ -1,4 +1,4 @@
-package com.tingfeng.util.java.base.io;
+package com.tingfeng.util.java.base.cache;
 
 /**
  * 缓存写入接口：按块索引写入缓存数据
