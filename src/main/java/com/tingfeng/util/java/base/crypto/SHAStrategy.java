@@ -1,9 +1,7 @@
 package com.tingfeng.util.java.base.crypto;
 
 import com.tingfeng.util.java.base.crypto.EncryptionAlgorithmType;
-
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import com.tingfeng.util.java.base.crypto.digest.DigestPoolHolder;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -70,11 +68,6 @@ public class SHAStrategy implements EncryptionStrategy {
      * @return SHA 摘要字节数组
      */
     private byte[] digest(byte[] data) {
-        try {
-            MessageDigest md = MessageDigest.getInstance(shaType.getValue());
-            return md.digest(data);
-        } catch (NoSuchAlgorithmException e) {
-            throw new RuntimeException("Algorithm " + shaType.getValue() + " not available", e);
-        }
+        return DigestPoolHolder.getMessageDigestPool(shaType.getValue()).run(digest -> digest.digest(data));
     }
 }

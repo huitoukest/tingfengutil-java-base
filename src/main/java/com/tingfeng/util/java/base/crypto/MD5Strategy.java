@@ -1,9 +1,7 @@
 package com.tingfeng.util.java.base.crypto;
 
 import com.tingfeng.util.java.base.crypto.EncryptionAlgorithmType;
-
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import com.tingfeng.util.java.base.crypto.digest.DigestPoolHolder;
 
 /**
  * MD5 加密策略实现。
@@ -45,11 +43,6 @@ public class MD5Strategy implements EncryptionStrategy {
      * @return 16 字节的 MD5 摘要
      */
     private byte[] digest(byte[] data) {
-        try {
-            MessageDigest md = MessageDigest.getInstance(ALGORITHM);
-            return md.digest(data);
-        } catch (NoSuchAlgorithmException e) {
-            throw new RuntimeException("Algorithm " + ALGORITHM + " not available", e);
-        }
+        return DigestPoolHolder.getMessageDigestPool(ALGORITHM).run(digest -> digest.digest(data));
     }
 }
