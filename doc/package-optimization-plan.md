@@ -19,7 +19,7 @@
 | 12 | `bean` | bean、converter、copier | ✅ 已完成（复核） | BeanUtils 786 行已是纯门面（委托 BeanCopier/BeanDesc/ConverterUtils），Ops/引擎分层清晰；转换器注册表与 BeanCopier/BeanDesc 已使用 ConcurrentHashMap + SimpleCacheHelper 缓存反射元数据，错误路径 String.format 非热点；无安全高收益改动 |
 | 13 | `io` | io、cache、cache.store、cache.exception | ✅ 复核完成（有遗留） | IOUtils 唯一门面 + 包级私有 Stream*Ops + LineIterator 已落地；流/缓存实现已含缓冲、限速、异步背压；旧 io 根缓存栈（RangeCachingInputStream/FileRangeCache/CacheReader/CacheWriter）保留兼容，记入后续专项迁移到 io.cache |
 | 14 | `file` | file、strategy、csv | ✅ 复核完成 | FileUtils 门面 + 包级私有 File*Ops/strategy 已符合规范；拷贝策略使用固定缓冲/Channel 零拷贝、异步背压与进度回调；CSV 复用 BeanCopier 转换；本轮复核无安全高收益改动 |
-| 15 | `retry` | retry、strategies | 待办 | 退避/等待策略 |
+| 15 | `retry` | retry、strategies | ✅ 复核完成 | RetryUtils 门面 + RetryerBuilder/Retryer 职责清晰；退避/等待/停止策略均为独立小类（O(1) 计算，无共享可变状态）；本轮复核无改动 |
 | 16 | `version` | version | 待办 | 版本解析 |
 | 17 | `net` | net 核心、transport、transport.pool、body、cookie、sse | 待办 | HTTP 栈与连接池 |
 | 18 | `net.soap` | soap、spi、impl、wsdl、annotation | 待办 | impl 收紧 + 协议性能 |
