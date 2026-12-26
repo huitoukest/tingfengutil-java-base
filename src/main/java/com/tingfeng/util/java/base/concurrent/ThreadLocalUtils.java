@@ -3,7 +3,6 @@ package com.tingfeng.util.java.base.concurrent;
 import com.tingfeng.util.java.base.LogUtils;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Member;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -37,7 +36,7 @@ public final class ThreadLocalUtils {
         SecurityManager manager = System.getSecurityManager();
         if (manager != null) {
             try {
-                manager.checkMemberAccess(Thread.class, Member.PUBLIC);
+                manager.checkPermission(new java.lang.reflect.ReflectPermission("suppressAccessChecks"));
             } catch (SecurityException e) {
                 throw new SecurityException("Security manager prevented thread local reflection", e);
             }
@@ -192,16 +191,16 @@ public final class ThreadLocalUtils {
     // ==================== 信息获取 ====================
 
     /**
-     * 估算当前线程 ThreadLocal 的数量
+     * 估算当前线程 ThreadLocal 的数量（反射访问 Thread.threadLocals）
      *
-     * 此方法通过反射实现，可能在某些环境下失效
+     * <p>JDK 9+ 模块封装或安全管理器禁止反射访问 {@code java.lang.Thread} 内部字段时，
+     * 退化为统计通过 {@link #register(ThreadLocal)} 注册且当前线程已有值的 ThreadLocal，不向调用方抛出异常。</p>
      *
-     * @return ThreadLocal 数量
-     * @throws RuntimeException 如果反射访问失败
+     * @return 当前线程 ThreadLocal 数量（>= 0）；反射不可用时返回注册表统计值
      */
     public static int threadLocalCount() {
-        checkSecurity();
         try {
+            checkSecurity();
             Field threadLocalsField = Thread.class.getDeclaredField(REFLECT_FIELD_THREAD_LOCALS);
             threadLocalsField.setAccessible(true);
 
@@ -230,7 +229,21 @@ public final class ThreadLocalUtils {
             }
             return count;
         } catch (Exception e) {
-            throw new RuntimeException("Failed to get thread local count", e);
+            // JDK 9+ 模块封装或 SecurityManager 下反射访问 Thread 内部字段可能失败，
+            // 退化为统计已注册且当前线程有值的 ThreadLocal，避免向上抛异常。
+            return fallbackThreadLocalCount();
+        } catch (LinkageError e) {
+            return fallbackThreadLocalCount();
         }
+    }
+
+    private static int fallbackThreadLocalCount() {
+        int count = 0;
+        for (ThreadLocal<?> tl : REGISTERED_LOCALS.keySet()) {
+            if (tl.get() != null) {
+                count++;
+            }
+        }
+        return count;
     }
 }

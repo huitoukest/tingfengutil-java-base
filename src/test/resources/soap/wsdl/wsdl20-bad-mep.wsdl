@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<description xmlns="http://www.w3.org/ns/wsdl"
+             xmlns:wsoap="http://www.w3.org/ns/wsdl/soap"
+             xmlns:tns="http://example.com/badmep"
+             targetNamespace="http://example.com/badmep">
+    <interface name="BadMepInterface">
+        <operation name="push" pattern="http://www.w3.org/ns/wsdl/out-only"/>
+    </interface>
+    <binding name="BadMepBinding" interface="tns:BadMepInterface"
+             type="http://www.w3.org/ns/wsdl/soap"
+             wsoap:protocol="http://www.w3.org/2003/05/soap/bindings/HTTP/"/>
+    <service name="BadMepService" interface="tns:BadMepInterface">
+        <endpoint name="BadMepEndpoint" binding="tns:BadMepBinding"
+                  address="http://localhost:18080/soap/badmep"/>
+    </service>
+</description>

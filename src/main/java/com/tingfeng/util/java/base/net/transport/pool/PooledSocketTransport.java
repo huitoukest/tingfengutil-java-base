@@ -424,6 +424,7 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
     private PooledConnection createConnection(PoolKey key, TransportRequest request,
                                               RequestContext ctx) throws IOException {
         Socket socket = null;
+        boolean registered = false;
         try {
             socket = openSocket(key, request, ctx);
             if (ctx.cancelled.get()) {
@@ -434,6 +435,7 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
             }
             PooledConnection conn = registerNewConnection(key, socket,
                     request.getConfig().getBuffer().getIoBufferSize());
+            registered = true;
             socket = null;
             return conn;
         } catch (IOException e) {
@@ -443,10 +445,19 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
             releaseReservation(key);
             throw e;
         } finally {
+            if (!registered) {
+                // openSocket 可能在 TLS 握手/主机名校验失败时抛出：关闭 ctx 中记录的活动 socket，避免泄漏连接
+                Socket active = ctx.takeActiveSocket();
+                if (active != null && active != socket) {
+                    closeQuietly(active);
+                }
+            } else {
+                // 连接已交由连接池管理，清空 ctx 的临时活动 socket 引用（由 PooledConnection 负责关闭）
+                ctx.setActiveSocket(null);
+            }
             if (socket != null) {
                 closeQuietly(socket);
             }
-            ctx.setActiveSocket(null);
         }
     }
 
@@ -1212,6 +1223,14 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
         void setActiveSocket(Socket socket) {
             synchronized (abortLock) {
                 activeSocket = socket;
+            }
+        }
+
+        Socket takeActiveSocket() {
+            synchronized (abortLock) {
+                Socket socket = activeSocket;
+                activeSocket = null;
+                return socket;
             }
         }
 

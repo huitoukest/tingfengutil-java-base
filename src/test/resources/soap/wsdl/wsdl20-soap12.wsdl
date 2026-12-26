@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<description xmlns="http://www.w3.org/ns/wsdl"
+             xmlns:wsoap="http://www.w3.org/ns/wsdl/soap"
+             xmlns:xs="http://www.w3.org/2001/XMLSchema"
+             xmlns:tns="http://example.com/catalog"
+             targetNamespace="http://example.com/catalog">
+    <types>
+        <xs:schema targetNamespace="http://example.com/catalog"
+                   elementFormDefault="qualified">
+            <xs:element name="GetProduct">
+                <xs:complexType><xs:sequence><xs:element name="sku" type="xs:string"/></xs:sequence></xs:complexType>
+            </xs:element>
+            <xs:element name="GetProductResponse">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="name" type="xs:string"/>
+                        <xs:element name="price" type="xs:double"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+            <xs:element name="ProductFaultDetail">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="code" type="xs:string"/>
+                        <xs:element name="reason" type="xs:string"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+            <xs:element name="AuthHeader">
+                <xs:complexType><xs:sequence><xs:element name="token" type="xs:string"/></xs:sequence></xs:complexType>
+            </xs:element>
+            <xs:element name="Ping" type="xs:string"/>
+        </xs:schema>
+    </types>
+
+    <interface name="CatalogInterface">
+        <fault name="ProductFault" element="tns:ProductFaultDetail"/>
+        <operation name="getProduct" pattern="http://www.w3.org/ns/wsdl/in-out"
+                   style="http://www.w3.org/ns/wsdl/style/iri">
+            <input messageLabel="In" element="tns:GetProduct"/>
+            <output messageLabel="Out" element="tns:GetProductResponse"/>
+            <outfault ref="tns:ProductFault"/>
+        </operation>
+        <operation name="ping" pattern="http://www.w3.org/ns/wsdl/in-only">
+            <input messageLabel="In" element="tns:Ping"/>
+        </operation>
+    </interface>
+
+    <binding name="CatalogSoapBinding" interface="tns:CatalogInterface"
+             type="http://www.w3.org/ns/wsdl/soap"
+             wsoap:protocol="http://www.w3.org/2003/05/soap/bindings/HTTP/"
+             wsoap:version="1.2">
+        <operation ref="tns:getProduct" wsoap:action="urn:getProduct">
+            <input>
+                <wsoap:header element="tns:AuthHeader" mustUnderstand="true" required="true"/>
+            </input>
+            <fault name="ProductFault" wsoap:code="soap:Sender" wsoap:subcodes="tns:InvalidSku"/>
+        </operation>
+        <operation ref="tns:ping" wsoap:action="urn:ping"
+                   wsoap:mep="http://www.w3.org/ns/wsdl/in-only"/>
+    </binding>
+
+    <service name="CatalogService" interface="tns:CatalogInterface">
+        <endpoint name="CatalogSoapEndpoint" binding="tns:CatalogSoapBinding"
+                  address="http://localhost:18080/soap/catalog"/>
+    </service>
+</description>

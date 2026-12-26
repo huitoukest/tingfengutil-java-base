@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<description xmlns="http://www.w3.org/ns/wsdl"
+             xmlns:wsoap="http://www.w3.org/ns/wsdl/soap"
+             xmlns:xs="http://www.w3.org/2001/XMLSchema"
+             xmlns:tns="http://example.com/inc"
+             targetNamespace="http://example.com/inc">
+    <include location="parts.wsdl"/>
+    <types>
+        <xs:include schemaLocation="schema.xsd"/>
+    </types>
+    <binding name="IncBinding" interface="tns:IncInterface"
+             type="http://www.w3.org/ns/wsdl/soap"
+             wsoap:protocol="http://www.w3.org/2003/05/soap/bindings/HTTP/">
+        <operation ref="tns:hello" wsoap:action="urn:hello"/>
+    </binding>
+    <service name="IncService" interface="tns:IncInterface">
+        <endpoint name="IncEndpoint" binding="tns:IncBinding"
+                  address="http://localhost:18080/soap/inc"/>
+    </service>
+</description>

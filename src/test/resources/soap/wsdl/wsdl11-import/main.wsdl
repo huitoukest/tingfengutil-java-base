@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+                  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+                  xmlns:tns="http://example.com/imp11"
+                  targetNamespace="http://example.com/imp11">
+    <wsdl:import namespace="http://example.com/imp11" location="porttype.wsdl"/>
+    <wsdl:service name="ImportedService">
+        <wsdl:port name="ImportedPort" binding="tns:HelloBinding">
+            <soap:address location="http://localhost:18080/soap/imported11"/>
+        </wsdl:port>
+    </wsdl:service>
+</wsdl:definitions>

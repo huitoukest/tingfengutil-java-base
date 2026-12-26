@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+                  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+                  targetNamespace="http://example.com/xxe">
+    <wsdl:types>
+        <xs:schema targetNamespace="http://example.com/xxe">
+            <xs:include schemaLocation="types/xxe-types.xsd"/>
+        </xs:schema>
+    </wsdl:types>
+</wsdl:definitions>

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+                  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+                  xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/"
+                  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+                  xmlns:tns="http://example.com/orders"
+                  targetNamespace="http://example.com/orders">
+    <wsdl:types>
+        <xs:schema targetNamespace="http://example.com/orders"
+                   elementFormDefault="qualified">
+            <xs:include schemaLocation="types/order-types.xsd"/>
+            <xs:element name="CreateOrder" type="tns:CreateOrderType"/>
+            <xs:element name="CreateOrderResponse" type="tns:CreateOrderResponseType"/>
+            <xs:element name="AuthHeader" type="tns:AuthHeaderType"/>
+            <xs:element name="OrderFaultDetail" type="tns:OrderFaultDetailType"/>
+            <xs:element name="Ping" type="xs:string"/>
+            <xs:element name="PingResponse" type="xs:string"/>
+            <xs:element name="Notify" type="xs:string"/>
+        </xs:schema>
+    </wsdl:types>
+
+    <wsdl:message name="CreateOrderRequest">
+        <wsdl:part name="parameters" element="tns:CreateOrder"/>
+    </wsdl:message>
+    <wsdl:message name="CreateOrderResponse">
+        <wsdl:part name="parameters" element="tns:CreateOrderResponse"/>
+    </wsdl:message>
+    <wsdl:message name="AuthHeaderMessage">
+        <wsdl:part name="header" element="tns:AuthHeader"/>
+    </wsdl:message>
+    <wsdl:message name="OrderFaultMessage">
+        <wsdl:part name="fault" element="tns:OrderFaultDetail"/>
+    </wsdl:message>
+    <wsdl:message name="PingRequest">
+        <wsdl:part name="parameters" element="tns:Ping"/>
+    </wsdl:message>
+    <wsdl:message name="PingResponse">
+        <wsdl:part name="parameters" element="tns:PingResponse"/>
+    </wsdl:message>
+    <wsdl:message name="NotifyRequest">
+        <wsdl:part name="parameters" element="tns:Notify"/>
+    </wsdl:message>
+
+    <wsdl:portType name="OrderPortType">
+        <wsdl:operation name="createOrder">
+            <wsdl:input message="tns:CreateOrderRequest"/>
+            <wsdl:output message="tns:CreateOrderResponse"/>
+            <wsdl:fault name="OrderFault" message="tns:OrderFaultMessage"/>
+        </wsdl:operation>
+        <wsdl:operation name="ping">
+            <wsdl:input message="tns:PingRequest"/>
+            <wsdl:output message="tns:PingResponse"/>
+        </wsdl:operation>
+        <wsdl:operation name="notify">
+            <wsdl:input message="tns:NotifyRequest"/>
+        </wsdl:operation>
+    </wsdl:portType>
+
+    <wsdl:binding name="OrderSoap11Binding" type="tns:OrderPortType">
+        <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+        <wsdl:operation name="createOrder">
+            <soap:operation soapAction="urn:createOrder"/>
+            <wsdl:input>
+                <soap:header message="tns:AuthHeaderMessage" part="header" use="literal"
+                             mustUnderstand="1"/>
+                <soap:body use="literal"/>
+            </wsdl:input>
+            <wsdl:output>
+                <soap:body use="literal"/>
+            </wsdl:output>
+            <wsdl:fault name="OrderFault">
+                <soap:fault name="OrderFault" use="literal"/>
+            </wsdl:fault>
+        </wsdl:operation>
+        <wsdl:operation name="ping">
+            <soap:operation soapAction=""/>
+            <wsdl:input><soap:body use="literal"/></wsdl:input>
+            <wsdl:output><soap:body use="literal"/></wsdl:output>
+        </wsdl:operation>
+        <wsdl:operation name="notify">
+            <soap:operation soapAction="urn:notify"/>
+            <wsdl:input><soap:body use="literal"/></wsdl:input>
+        </wsdl:operation>
+    </wsdl:binding>
+
+    <wsdl:binding name="OrderSoap12Binding" type="tns:OrderPortType">
+        <soap12:binding style="document" transport="http://www.w3.org/2003/05/soap/bindings/HTTP/"/>
+        <wsdl:operation name="createOrder">
+            <soap12:operation soapAction="urn:createOrder12"/>
+            <wsdl:input><soap12:body use="literal"/></wsdl:input>
+            <wsdl:output><soap12:body use="literal"/></wsdl:output>
+        </wsdl:operation>
+    </wsdl:binding>
+
+    <wsdl:service name="OrderService">
+        <wsdl:port name="OrderSoap11Port" binding="tns:OrderSoap11Binding">
+            <soap:address location="http://localhost:18080/soap/orders11"/>
+        </wsdl:port>
+        <wsdl:port name="OrderSoap12Port" binding="tns:OrderSoap12Binding">
+            <soap12:address location="http://localhost:18080/soap/orders12"/>
+        </wsdl:port>
+    </wsdl:service>
+</wsdl:definitions>

@@ -63,13 +63,12 @@ com.tingfeng.util.java.base/
 ├── math/                             ← 数学/分数/随机数
 │   └── base/                         ← 分数（Fraction）体系
 ├── net/                              ← HTTP 工具
-│   └── base/
+│   ├── base/
+│   └── soap/                          ← SOAP 客户端（SOAP 1.1/1.2、WSDL 1.1/2.0、JAXB 代理、MTOM 附件）
 ├── pool/                             ← 对象池
 │   └── base/
 ├── text/                             ← HTML/正则/字符串模板
-├── validate/                         ← 判空工具
-└── web/                              ← WebService 工具
-    └── utils/
+└── validate/                         ← 判空工具
 ```
 
 ## 模块职责表

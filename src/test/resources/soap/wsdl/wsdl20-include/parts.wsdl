@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<description xmlns="http://www.w3.org/ns/wsdl"
+             xmlns:tns="http://example.com/inc"
+             targetNamespace="http://example.com/inc">
+    <interface name="IncInterface">
+        <operation name="hello" pattern="http://www.w3.org/ns/wsdl/in-out">
+            <input element="tns:Hello"/>
+            <output element="tns:HelloResponse"/>
+        </operation>
+    </interface>
+</description>

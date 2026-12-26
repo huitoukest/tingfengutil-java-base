@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+                  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+                  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+                  xmlns:tns="http://example.com/rpc"
+                  targetNamespace="http://example.com/rpc">
+    <wsdl:message name="AddRequest">
+        <wsdl:part name="a" type="xs:int"/>
+        <wsdl:part name="b" type="xs:int"/>
+    </wsdl:message>
+    <wsdl:message name="AuthHeaderMessage">
+        <wsdl:part name="auth" element="tns:Auth"/>
+    </wsdl:message>
+    <wsdl:message name="AddResponse">
+        <wsdl:part name="result" type="xs:int"/>
+    </wsdl:message>
+    <wsdl:message name="AddFaultMessage">
+        <wsdl:part name="detail" element="tns:AddFaultDetail"/>
+    </wsdl:message>
+
+    <wsdl:portType name="CalculatorPortType">
+        <wsdl:operation name="add">
+            <wsdl:input message="tns:AddRequest"/>
+            <wsdl:output message="tns:AddResponse"/>
+            <wsdl:fault name="AddFault" message="tns:AddFaultMessage"/>
+        </wsdl:operation>
+    </wsdl:portType>
+
+    <wsdl:binding name="CalculatorBinding" type="tns:CalculatorPortType">
+        <soap:binding style="rpc" transport="http://schemas.xmlsoap.org/soap/http"/>
+        <wsdl:operation name="add">
+            <soap:operation soapAction="urn:add"/>
+            <wsdl:input>
+                <soap:header message="tns:AuthHeaderMessage" part="auth" use="literal" mustUnderstand="0"/>
+                <soap:body use="literal" parts="a b"/>
+            </wsdl:input>
+            <wsdl:output><soap:body use="literal"/></wsdl:output>
+            <wsdl:fault name="AddFault"><soap:fault name="AddFault" use="literal"/></wsdl:fault>
+        </wsdl:operation>
+    </wsdl:binding>
+
+    <wsdl:service name="CalculatorService">
+        <wsdl:port name="CalculatorPort" binding="tns:CalculatorBinding">
+            <soap:address location="http://localhost:18080/soap/rpc"/>
+        </wsdl:port>
+    </wsdl:service>
+</wsdl:definitions>

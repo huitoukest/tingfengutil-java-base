@@ -40,7 +40,7 @@
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
-            <version>1.18.24</version>
+            <version>1.18.48</version>
             <scope>provided</scope>
         </dependency>
     </dependencies>
@@ -63,7 +63,7 @@
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-surefire-plugin</artifactId>
             <configuration>
-                <argLine>-Dfile.encoding=UTF-8 -Xmx512m</argLine>
+                <argLine>-Dfile.encoding=UTF-8 -Xmx512m -Djava.security.properties=${project.basedir}/src/test/resources/security/unlimited-crypto.properties</argLine>
             </configuration>
         </plugin>
         <plugin>
@@ -82,5 +82,48 @@
             </executions>
         </plugin>
     </plugins>
-  </build> 
+  </build>
+
+  <profiles>
+    <!--
+      JDK 9+ 运行时/编译兼容：
+      JDK 11 起移除了 Java EE 模块（javax.xml.bind / javax.activation）。
+      本库的 JAXB 适配层（JaxbCodec/JaxbContextCache/JaxbProxySupport）按 JDK 8 内置 JAXB 编写，
+      在 JDK 9+ 上从源码构建时跳过该可选适配层及其 JAXB 测试；核心 SOAP/WSDL/MTOM/Raw 路径
+      只使用 JDK 8+ 保留的 JAXP/StAX API。发布版由 JDK 8 构建时包含完整 JAXB 适配类。
+    -->
+    <profile>
+      <id>jdk9plus</id>
+      <activation>
+        <jdk>[9,)</jdk>
+      </activation>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <configuration>
+              <excludes>
+                <exclude>**/net/soap/impl/JaxbCodec.java</exclude>
+                <exclude>**/net/soap/impl/JaxbContextCache.java</exclude>
+                <exclude>**/net/soap/impl/JaxbProxySupport.java</exclude>
+              </excludes>
+              <testExcludes>
+                <testExclude>**/net/soap/jaxb/**</testExclude>
+              </testExcludes>
+            </configuration>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <excludes>
+                <exclude>**/net/soap/jaxb/**</exclude>
+              </excludes>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

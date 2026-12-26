@@ -13,6 +13,7 @@
 - 请求体：`RequestBody`（bytes/String/File/InputStream/form/multipart，流式/fixed-length/chunked）、`RequestSpooler`；
 - 扩展基础设施：`HttpInterceptor`、`CookieJar`/`InMemoryCookieJar`、`RetryPolicy` + `RetryListener`、`BodyStore`/`DefaultBodyStore`（可替换内存/临时文件存储）、异步 `executeAsync`/`getBodyAsync`/`getBodyAsAsync` + 取消令牌；
 - 传输：`HttpTransport` SPI；`JdkHttpTransport`（keep-alive 复用、超时、TLS、取消、callTimeout watchdog）；`PooledSocketTransport`（纯 Java HTTP/1.1 Socket 连接池、池参数/空闲淘汰/获取超时、chunked/fixed 响应、代理、TLS/mTLS、读写超时/取消）；
+- SOAP 客户端：`net.soap` 子包（快捷门面 `WebServiceUtils`、线程安全 `SoapClient`）；SOAP 1.2 默认 + 1.1；StAX 流式信封/Header/Fault、动态参数/XML 片段、流式 mapper、异步、MTOM/XOP 流式附件与 base64 内联、WSDL 1.1/2.0 统一模型与缓存/`WsdlClient`、JAXB 编解码/自有注解代理（`inter/` SPI + `impl/` 实现）；详见 `doc/soap-module-design-report.md`、`doc/soap-implementation-plan.md`；
 - 集成测试：HTTP/HTTPS 端到端（自签证书、信任库、主机名校验、TLS 版本、mTLS、连接复用）、Cookie 重定向传播、状态重试/超时重试/请求体 spool、异步取消、SSE 流式、BodyStore 注入等。
 
 ## 功能候选池（后续迭代）

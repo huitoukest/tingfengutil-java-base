@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<description xmlns="http://www.w3.org/ns/wsdl"
+             xmlns:wsoap="http://www.w3.org/ns/wsdl/soap"
+             xmlns:iface="http://example.com/iface"
+             xmlns:tns="http://example.com/imp"
+             targetNamespace="http://example.com/imp">
+    <import namespace="http://example.com/iface" location="iface.wsdl"/>
+    <binding name="QuoteBinding" interface="iface:QuoteInterface"
+             type="http://www.w3.org/ns/wsdl/soap"
+             wsoap:protocol="http://www.w3.org/2003/05/soap/bindings/HTTP/">
+        <operation ref="iface:quote" wsoap:action="urn:quote"/>
+    </binding>
+    <service name="QuoteService" interface="iface:QuoteInterface">
+        <endpoint name="QuoteEndpoint" binding="tns:QuoteBinding"
+                  address="http://localhost:18080/soap/quote"/>
+    </service>
+</description>

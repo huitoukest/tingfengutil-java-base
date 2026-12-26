@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<description xmlns="http://www.w3.org/ns/wsdl"
+             xmlns:wsoap="http://www.w3.org/2005/05/wsdl/soap"
+             xmlns:xs="http://www.w3.org/2001/XMLSchema"
+             xmlns:tns="http://example.com/echo20"
+             targetNamespace="http://example.com/echo20">
+    <types>
+        <xs:schema targetNamespace="http://example.com/echo20" elementFormDefault="qualified">
+            <xs:element name="Echo" type="xs:string"/>
+            <xs:element name="EchoResponse" type="xs:string"/>
+        </xs:schema>
+    </types>
+    <interface name="EchoInterface">
+        <operation name="echo" pattern="http://www.w3.org/ns/wsdl/in-out">
+            <input element="tns:Echo"/>
+            <output element="tns:EchoResponse"/>
+        </operation>
+    </interface>
+    <binding name="EchoSoap11Binding" interface="tns:EchoInterface"
+             type="http://www.w3.org/2005/05/wsdl/soap"
+             wsoap:protocol="http://www.w3.org/2003/05/soap/bindings/HTTP/"
+             wsoap:mepDefault="http://www.w3.org/ns/wsdl/in-out">
+        <operation ref="tns:echo" wsoap:action="urn:echo11"/>
+    </binding>
+    <service name="EchoService" interface="tns:EchoInterface">
+        <endpoint name="EchoEndpoint" binding="tns:EchoSoap11Binding"
+                  address="http://localhost:18080/soap/echo11"/>
+    </service>
+</description>

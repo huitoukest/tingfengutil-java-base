@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<description xmlns="http://www.w3.org/ns/wsdl"
+             xmlns:whttp="http://www.w3.org/ns/wsdl/http"
+             xmlns:tns="http://example.com/http"
+             targetNamespace="http://example.com/http">
+    <interface name="HttpInterface">
+        <operation name="get" pattern="http://www.w3.org/ns/wsdl/in-out"/>
+    </interface>
+    <binding name="HttpBinding" interface="tns:HttpInterface"
+             type="http://www.w3.org/ns/wsdl/http"
+             whttp:method="GET"/>
+    <service name="HttpService" interface="tns:HttpInterface">
+        <endpoint name="HttpEndpoint" binding="tns:HttpBinding" address="http://localhost:18080/http"/>
+    </service>
+</description>

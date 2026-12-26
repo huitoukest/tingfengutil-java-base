@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<description xmlns="http://www.w3.org/ns/wsdl"
+             xmlns:xs="http://www.w3.org/2001/XMLSchema"
+             xmlns:tns="http://example.com/iface"
+             targetNamespace="http://example.com/iface">
+    <types>
+        <xs:schema targetNamespace="http://example.com/iface" elementFormDefault="qualified">
+            <xs:element name="Quote" type="xs:string"/>
+            <xs:element name="QuoteResponse" type="xs:string"/>
+        </xs:schema>
+    </types>
+    <interface name="QuoteInterface">
+        <operation name="quote" pattern="http://www.w3.org/ns/wsdl/in-out">
+            <input element="tns:Quote"/>
+            <output element="tns:QuoteResponse"/>
+        </operation>
+    </interface>
+</description>
