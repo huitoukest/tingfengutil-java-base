@@ -22,6 +22,6 @@
 | 15 | `retry` | retry、strategies | ✅ 复核完成 | RetryUtils 门面 + RetryerBuilder/Retryer 职责清晰；退避/等待/停止策略均为独立小类（O(1) 计算，无共享可变状态）；本轮复核无改动 |
 | 16 | `version` | version | ✅ 复核完成 | VersionUtils 门面 + VersionParser SPI + PatternVersionParser（编译一次 Pattern 复用）；文件均 <200 行，结构清晰；本轮复核无改动 |
 | 17 | `net` | net 核心、transport、transport.pool、body、cookie、sse | ✅ 复核完成 | HTTP 根包公共 API + 包级私有 HttpExecutor/CancellableFuture；transport SPI + JdkHttpTransport/PooledSocketTransport 双实现；body BodyStore、cookie、sse 子包边界清晰；已有连接池/流式/背压/多测试覆盖，本轮复核无改动 |
-| 18 | `net.soap` | soap、spi、impl、wsdl、annotation | 待办 | impl 收紧 + 协议性能 |
+| 18 | `net.soap` | soap、spi、impl、wsdl、annotation | ✅ 复核完成（有遗留） | 公共 API 与 SPI（spi/impl/wsdl/annotation）分层明确，架构边界测试守护；impl 中 StaxWsdlParser 1292 行等待后续专项拆分与 impl 收敛；本轮复核无改动 |
 | 19 | `gis` | gis、op | 待办 | 算子与坐标转换 |
 | 20 | `validate` + `common.constant` | ValidateUtils、全局常量 | 待办 | 收尾小包 |
