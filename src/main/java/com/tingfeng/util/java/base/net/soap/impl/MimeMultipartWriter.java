@@ -30,7 +30,7 @@ import java.util.UUID;
  *
  * @author huitoukest
  */
-public final class MimeMultipartWriter {
+final class MimeMultipartWriter {
 
     private static final byte[] CRLF = {'\r', '\n'};
 

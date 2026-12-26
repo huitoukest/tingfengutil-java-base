@@ -19,7 +19,7 @@ import java.io.OutputStream;
  *
  * @author huitoukest
  */
-public final class SoapMultipartBody extends RequestBody {
+final class SoapMultipartBody extends RequestBody {
 
     private final MimeMultipartWriter writer;
     private final String contentType;

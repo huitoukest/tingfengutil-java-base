@@ -33,7 +33,7 @@ import java.util.Set;
  *
  * @author huitoukest
  */
-public final class XsdMetadataParser {
+final class XsdMetadataParser {
 
     public static final String XSD_NS = "http://www.w3.org/2001/XMLSchema";
 

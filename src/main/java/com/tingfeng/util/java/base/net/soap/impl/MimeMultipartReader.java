@@ -33,7 +33,7 @@ import java.util.Map;
  *
  * @author huitoukest
  */
-public final class MimeMultipartReader {
+final class MimeMultipartReader {
 
     private MimeMultipartReader() {
     }
