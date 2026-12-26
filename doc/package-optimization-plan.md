@@ -14,7 +14,7 @@
 | 7 | `text` | text、regex、html、template、token | ✅ 已完成（复核） | 前序重构已具备：Patterns 预编译常量、RegexCache 有界缓存、TemplateCache 无锁命中+有界 FIFO、TextBuffers 线程复用；无 >500 行工具类、无每次 Pattern.compile，未发现需改动热点 |
 | 8 | `crypto` | crypto、digest、AlgorithmType、EncryptionUtils | ✅ 已完成 | MD5Strategy/SHAStrategy 由每次 MessageDigest.getInstance 改为复用 DigestPoolHolder 固定摘要池（池化复用、语义不变）；其余策略/门面结构合规 |
 | 9 | `concurrent` | concurrent | ✅ 已完成 | NamedThreadFactory 线程命名由 String.format 改为直接拼接（避免 Formatter 开销）；线程池/限频/ThreadLocal 已采用原子窗口与命名工厂，复核通过 |
-| 10 | `pool` | pool | 待办 | ConcurrentPool 并发热路径；已知：ConcurrentPoolPolicyTest.testUnboundedQueueQueueFirstNeverExceedsCore 的 2s awaitCondition 偶发超时 flake，待本任务加固 |
+| 10 | `pool` | pool | ✅ 已完成 | 池实现热路径已为高性能设计，本轮不改核心；定位 `testUnboundedQueueQueueFirstNeverExceedsCore` 失败根因：测试未等待 w1 入队就启动 w2，调度竞争导致 FIFO 断言不稳定，已改为按序确认入队；Policy 连续回归通过；等待断言由 2s 放宽至 5s |
 | 11 | `cache` | cache | 待办 | SimpleCacheHelper/条目模型 |
 | 12 | `bean` | bean、converter、copier | 待办 | BeanCopier/转换器注册表 |
 | 13 | `io` | io、cache、cache.store、cache.exception | 待办 | 旧缓存流收口 + IOUtils 性能 |

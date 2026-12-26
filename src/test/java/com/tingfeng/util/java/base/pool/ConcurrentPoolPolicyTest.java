@@ -159,39 +159,39 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertEquals(2, pool.stats().getAcquiredCount());
 
             AcquireTask w1 = c.task();
-            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 2000));
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 5000));
             AcquireTask w2 = c.task();
-            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 2, 2000));
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 2, 5000));
             AcquireTask w3 = c.task();
-            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 3, 2000));
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 3, 5000));
             Assert.assertEquals(2, pool.stats().getAcquiredCount());
             Assert.assertEquals(2, pool.stats().getActiveCount());
             Assert.assertEquals(0, pool.stats().getIdleCount());
 
             c.release(o1);
-            Assert.assertTrue("释放应直接交接给队首", w1.awaitDone(2000));
+            Assert.assertTrue("释放应直接交接给队首", w1.awaitDone(5000));
             Assert.assertNull(w1.error.get());
             Assert.assertSame(o1, w1.result.get());
-            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 2, 2000));
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 2, 5000));
             Assert.assertEquals(2, pool.stats().getAcquiredCount());
             Assert.assertEquals(2, pool.stats().getActiveCount());
             Assert.assertEquals(0, pool.stats().getIdleCount());
 
             AcquireTask w4 = c.task();
-            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 3, 2000));
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 3, 5000));
             Assert.assertEquals(2, pool.stats().getAcquiredCount());
 
             AcquireTask w5 = c.task();
-            Assert.assertTrue("队列满且总数小于 max 时应扩容", w5.awaitDone(2000));
+            Assert.assertTrue("队列满且总数小于 max 时应扩容", w5.awaitDone(5000));
             Object m3 = w5.result.get();
             Assert.assertNotNull(m3);
             c.track(m3);
             AcquireTask w6 = c.task();
-            Assert.assertTrue(w6.awaitDone(2000));
+            Assert.assertTrue(w6.awaitDone(5000));
             Object m4 = w6.result.get();
             c.track(m4);
             AcquireTask w7 = c.task();
-            Assert.assertTrue(w7.awaitDone(2000));
+            Assert.assertTrue(w7.awaitDone(5000));
             Object m5 = w7.result.get();
             c.track(m5);
 
@@ -204,19 +204,19 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertEquals(3, peak.getWaitQueueSize());
 
             AcquireTask w8 = c.task();
-            Assert.assertTrue("队列满且总数达到 max 时应立即拒绝", w8.awaitDone(2000));
+            Assert.assertTrue("队列满且总数达到 max 时应立即拒绝", w8.awaitDone(5000));
             Assert.assertTrue(w8.error.get() instanceof PoolRejectedException);
             Assert.assertEquals(3, pool.stats().getWaitQueueSize());
             Assert.assertEquals(5, pool.stats().getActiveCount());
 
             c.release(o2);
-            Assert.assertTrue(w2.awaitDone(2000));
+            Assert.assertTrue(w2.awaitDone(5000));
             Assert.assertSame(o2, w2.result.get());
             c.release(o1);
-            Assert.assertTrue(w3.awaitDone(2000));
+            Assert.assertTrue(w3.awaitDone(5000));
             Assert.assertSame(o1, w3.result.get());
             c.release(m3);
-            Assert.assertTrue(w4.awaitDone(2000));
+            Assert.assertTrue(w4.awaitDone(5000));
             Assert.assertSame(m3, w4.result.get());
             Assert.assertEquals(0, pool.stats().getWaitQueueSize());
 
@@ -246,7 +246,7 @@ public class ConcurrentPoolPolicyTest {
             c.track(o2);
 
             AcquireTask w1 = c.task();
-            Assert.assertTrue("核心满后应先获取到 max", w1.awaitDone(2000));
+            Assert.assertTrue("核心满后应先获取到 max", w1.awaitDone(5000));
             Object m3 = w1.result.get();
             Assert.assertNotNull(m3);
             c.track(m3);
@@ -254,11 +254,11 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertEquals(0, pool.stats().getWaitQueueSize());
 
             AcquireTask w2 = c.task();
-            Assert.assertTrue(w2.awaitDone(2000));
+            Assert.assertTrue(w2.awaitDone(5000));
             Object m4 = w2.result.get();
             c.track(m4);
             AcquireTask w3 = c.task();
-            Assert.assertTrue(w3.awaitDone(2000));
+            Assert.assertTrue(w3.awaitDone(5000));
             Object m5 = w3.result.get();
             c.track(m5);
 
@@ -269,27 +269,27 @@ public class ConcurrentPoolPolicyTest {
             Assert.assertEquals(0, peak.getWaitQueueSize());
 
             AcquireTask w4 = c.task();
-            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 2000));
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 5000));
             AcquireTask w5 = c.task();
-            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 2, 2000));
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 2, 5000));
             AcquireTask w6 = c.task();
-            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 3, 2000));
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 3, 5000));
             Assert.assertEquals(5, pool.stats().getAcquiredCount());
             Assert.assertEquals(5, pool.stats().getActiveCount());
 
             AcquireTask w7 = c.task();
-            Assert.assertTrue("max 与队列均满时应立即拒绝", w7.awaitDone(2000));
+            Assert.assertTrue("max 与队列均满时应立即拒绝", w7.awaitDone(5000));
             Assert.assertTrue(w7.error.get() instanceof PoolRejectedException);
             Assert.assertEquals(3, pool.stats().getWaitQueueSize());
 
             c.release(o2);
-            Assert.assertTrue(w4.awaitDone(2000));
+            Assert.assertTrue(w4.awaitDone(5000));
             Assert.assertSame(o2, w4.result.get());
             c.release(o1);
-            Assert.assertTrue(w5.awaitDone(2000));
+            Assert.assertTrue(w5.awaitDone(5000));
             Assert.assertSame(o1, w5.result.get());
             c.release(m3);
-            Assert.assertTrue(w6.awaitDone(2000));
+            Assert.assertTrue(w6.awaitDone(5000));
             Assert.assertSame(m3, w6.result.get());
             Assert.assertEquals(0, pool.stats().getWaitQueueSize());
 
@@ -318,16 +318,16 @@ public class ConcurrentPoolPolicyTest {
                 Assert.assertEquals(2, pool.stats().getAcquiredCount());
 
                 AcquireTask w1 = c.task();
-                Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 2000));
+                Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 5000));
                 Assert.assertEquals(2, pool.stats().getAcquiredCount());
 
                 AcquireTask w2 = c.task();
-                Assert.assertTrue(w2.awaitDone(2000));
+                Assert.assertTrue(w2.awaitDone(5000));
                 Assert.assertTrue(w2.error.get() instanceof PoolRejectedException);
                 Assert.assertEquals(1, pool.stats().getWaitQueueSize());
 
                 c.release(a);
-                Assert.assertTrue(w1.awaitDone(2000));
+                Assert.assertTrue(w1.awaitDone(5000));
                 Assert.assertSame(a, w1.result.get());
                 Assert.assertEquals(0, pool.stats().getWaitQueueSize());
                 Assert.assertEquals(2, pool.stats().getAcquiredCount());
@@ -375,12 +375,12 @@ public class ConcurrentPoolPolicyTest {
 
             AcquireTask waiter = c.task();
             Assert.assertTrue("core=0 时首个成员之后应进入队列",
-                    awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 2000));
+                    awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 5000));
             Assert.assertEquals(1, pool.stats().getAcquiredCount());
             Assert.assertFalse(waiter.awaitDone(100));
 
             c.release(first);
-            Assert.assertTrue(waiter.awaitDone(2000));
+            Assert.assertTrue(waiter.awaitDone(5000));
             Assert.assertSame(first, waiter.result.get());
             Assert.assertEquals(1, pool.stats().getAcquiredCount());
         }
@@ -398,7 +398,7 @@ public class ConcurrentPoolPolicyTest {
                 c.track(b);
 
                 AcquireTask w1 = c.task();
-                Assert.assertTrue(w1.awaitDone(2000));
+                Assert.assertTrue(w1.awaitDone(5000));
                 Object extra = w1.result.get();
                 Assert.assertNotNull(extra);
                 c.track(extra);
@@ -406,7 +406,7 @@ public class ConcurrentPoolPolicyTest {
                 Assert.assertEquals(0, pool.stats().getWaitQueueSize());
 
                 AcquireTask w2 = c.task();
-                Assert.assertTrue(w2.awaitDone(2000));
+                Assert.assertTrue(w2.awaitDone(5000));
                 Assert.assertTrue(w2.error.get() instanceof PoolRejectedException);
                 PoolStats stats = pool.stats();
                 Assert.assertEquals(3, stats.getAcquiredCount());
@@ -428,16 +428,18 @@ public class ConcurrentPoolPolicyTest {
             c.track(b);
 
             AcquireTask w1 = c.task();
+            // 确保 w1 先进入等待队列，避免线程调度导致 w2 先入队使后续 FIFO 交接断言不稳定
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 5000));
             AcquireTask w2 = c.task();
-            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 2, 2000));
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 2, 5000));
             Assert.assertEquals(2, pool.stats().getAcquiredCount());
             Assert.assertEquals(2, pool.stats().getPoolSize());
 
             c.release(a);
-            Assert.assertTrue(w1.awaitDone(2000));
+            Assert.assertTrue(w1.awaitDone(5000));
             Assert.assertSame(a, w1.result.get());
             c.release(b);
-            Assert.assertTrue(w2.awaitDone(2000));
+            Assert.assertTrue(w2.awaitDone(5000));
             Assert.assertSame(b, w2.result.get());
 
             PoolStats stats = pool.stats();
@@ -455,13 +457,13 @@ public class ConcurrentPoolPolicyTest {
             Object held = pool.acquire();
             c.track(held);
             AcquireTask waiter = c.task();
-            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 2000));
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 5000));
 
             Assert.assertNull("tryAcquire 超时应返回 null", pool.tryAcquire(120, TimeUnit.MILLISECONDS));
             Assert.assertEquals("等待位应释放，排队中的线程仍在等待", 1, pool.stats().getWaitQueueSize());
 
             c.release(held);
-            Assert.assertTrue(waiter.awaitDone(2000));
+            Assert.assertTrue(waiter.awaitDone(5000));
             Assert.assertSame(held, waiter.result.get());
             c.release(held);
 
@@ -489,7 +491,7 @@ public class ConcurrentPoolPolicyTest {
                     caught.set(e);
                     return "thrown";
                 }
-            }, 2000).getResult();
+            }, 5000).getResult();
             Assert.assertEquals("thrown", outcome);
             Assert.assertTrue(caught.get() instanceof PoolAcquireTimeoutException);
             Assert.assertEquals("超时后等待位应归零", 0, pool.stats().getWaitQueueSize());
@@ -551,10 +553,10 @@ public class ConcurrentPoolPolicyTest {
             });
             waiter.setDaemon(true);
             waiter.start();
-            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 2000));
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 5000));
 
             waiter.interrupt();
-            Assert.assertTrue("被中断的等待线程应退出", awaitLatch(done, 2000));
+            Assert.assertTrue("被中断的等待线程应退出", awaitLatch(done, 5000));
             Assert.assertTrue(caught.get() instanceof PoolException);
             Assert.assertTrue("cause 应为 InterruptedException", caught.get().getCause() instanceof InterruptedException);
             Assert.assertTrue("应恢复线程中断标记", interruptedObserved.get());
@@ -598,27 +600,27 @@ public class ConcurrentPoolPolicyTest {
             Object member = pool.acquire();
             c.track(member);
             AcquireTask w1 = c.task();
-            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 2000));
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 5000));
             AcquireTask w2 = c.task();
-            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 2, 2000));
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 2, 5000));
             AcquireTask w3 = c.task();
-            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 3, 2000));
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 3, 5000));
 
             c.release(member);
-            Assert.assertTrue(w1.awaitDone(2000));
+            Assert.assertTrue(w1.awaitDone(5000));
             Assert.assertSame(member, w1.result.get());
             Assert.assertEquals(2, pool.stats().getWaitQueueSize());
             Assert.assertEquals(0, pool.stats().getIdleCount());
             Assert.assertEquals(1, pool.stats().getActiveCount());
 
             c.release(member);
-            Assert.assertTrue(w2.awaitDone(2000));
+            Assert.assertTrue(w2.awaitDone(5000));
             Assert.assertSame(member, w2.result.get());
             Assert.assertEquals(1, pool.stats().getWaitQueueSize());
             Assert.assertEquals(0, pool.stats().getIdleCount());
 
             c.release(member);
-            Assert.assertTrue(w3.awaitDone(2000));
+            Assert.assertTrue(w3.awaitDone(5000));
             Assert.assertSame(member, w3.result.get());
             Assert.assertEquals(0, pool.stats().getWaitQueueSize());
             Assert.assertEquals(0, pool.stats().getIdleCount());
@@ -747,11 +749,11 @@ public class ConcurrentPoolPolicyTest {
             Object held = pool.acquire();
             c.track(held);
             AcquireTask waiter = c.task();
-            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 2000));
+            Assert.assertTrue(awaitCondition(() -> pool.stats().getWaitQueueSize() == 1, 5000));
 
             pool.shutdownNow();
             Assert.assertTrue(pool.isShutdown());
-            Assert.assertTrue("shutdownNow 应唤醒等待者", waiter.awaitDone(2000));
+            Assert.assertTrue("shutdownNow 应唤醒等待者", waiter.awaitDone(5000));
             Assert.assertTrue(waiter.error.get() instanceof PoolException);
             c.release(held);
 

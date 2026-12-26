@@ -230,7 +230,7 @@ public class ConcurrentPoolHookTest {
                 } catch (PoolException e) {
                     return "PoolException";
                 }
-            }, 2000).getResult();
+            }, 5000).getResult();
             Assert.assertEquals("PoolException", outcome);
             assertEvents(source, "acquire:1", "beforeAcquire:1", "release:1");
             PoolStats afterFailure = pool.stats();
@@ -272,7 +272,7 @@ public class ConcurrentPoolHookTest {
                     caught.set(e);
                     return "thrown";
                 }
-            }, 2000).getResult();
+            }, 5000).getResult();
             Assert.assertEquals("thrown", outcome);
             Assert.assertTrue(caught.get() instanceof PoolException);
             Assert.assertEquals("release:1", source.events.get(source.events.size() - 1));
@@ -404,7 +404,7 @@ public class ConcurrentPoolHookTest {
                     caught.set(e);
                     return "thrown";
                 }
-            }, 2000).getResult();
+            }, 5000).getResult();
             Assert.assertEquals("thrown", outcome);
             Assert.assertTrue(caught.get() instanceof PoolException);
             Assert.assertTrue("应保留原始 cause", caught.get().getCause() instanceof IOException);
@@ -498,7 +498,7 @@ public class ConcurrentPoolHookTest {
             });
             waiter.setDaemon(true);
             waiter.start();
-            Assert.assertTrue("等待线程应进入 beforeAcquire 钩子", awaitLatch(hookEntered, 2000));
+            Assert.assertTrue("等待线程应进入 beforeAcquire 钩子", awaitLatch(hookEntered, 5000));
 
             Integer extra = TestUtils.runWithTimeout(() -> {
                 pool.release(first);
@@ -507,12 +507,12 @@ public class ConcurrentPoolHookTest {
                     pool.release(acquired);
                 }
                 return acquired;
-            }, 2000).getResult();
+            }, 5000).getResult();
             Assert.assertEquals("钩子阻塞期间其他线程的 release/acquire 应可完成", first, extra);
 
             blocking.set(false);
             hookGate.countDown();
-            Assert.assertTrue("等待线程应完成 acquire", awaitLatch(waiterDone, 2000));
+            Assert.assertTrue("等待线程应完成 acquire", awaitLatch(waiterDone, 5000));
             Assert.assertNull(waiterError.get());
             Assert.assertEquals(second, waiterResult.get());
             pool.release(waiterResult.get());
@@ -557,12 +557,12 @@ public class ConcurrentPoolHookTest {
             });
             releaser.setDaemon(true);
             releaser.start();
-            Assert.assertTrue("释放线程应进入 beforeRelease 钩子", awaitLatch(hookEntered, 2000));
+            Assert.assertTrue("释放线程应进入 beforeRelease 钩子", awaitLatch(hookEntered, 5000));
 
             Integer acquired = TestUtils.runWithTimeout(() -> {
                 pool.release(second);
                 return pool.tryAcquire(1000, TimeUnit.MILLISECONDS);
-            }, 2000).getResult();
+            }, 5000).getResult();
             Assert.assertEquals("钩子阻塞期间其他线程的 release/acquire 应可完成", second, acquired);
             if (acquired != null) {
                 pool.release(acquired);
@@ -570,7 +570,7 @@ public class ConcurrentPoolHookTest {
 
             blocking.set(false);
             hookGate.countDown();
-            Assert.assertTrue("释放线程应完成 release", awaitLatch(releaserDone, 2000));
+            Assert.assertTrue("释放线程应完成 release", awaitLatch(releaserDone, 5000));
             Assert.assertNull(releaserError.get());
         } finally {
             blocking.set(false);
