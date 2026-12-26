@@ -8,13 +8,13 @@
 | 1 | `support` | log / exception / test / stopwatch | ✅ 已完成 | TestUtils→门面+3 个包私有 Ops（TestOpsSupport/ConcurrentTestOps/ConcurrencyDiagnosticOps/TimeoutTestOps）；补齐 withResults/withBarrier 超时异常；LogUtils 新增 isWarnEnabled/isErrorEnabled，级别关闭时跳过 String.format 与参数 toString；新增 LogUtilsTest |
 | 2 | `lang` | lang、base、function、reflect、runtime | ✅ 已完成 | EnumUtils 拆门面+EnumLookupOps（54 个公开方法不变）；枚举缓存改嵌套 Map 去掉热路径 UnionKey 分配；6 处 Stream 改直接循环；StringSearchOps 2 处正则编译改走 RegExpUtils 有界缓存 |
 | 3 | `array` | ArrayUtils + Array*Ops | ✅ 已完成 | 门面+5 Ops 结构合规；map(2 个重载)与 filter 由 Stream 管道改为直接循环/类型化数组，避免管道对象与装箱，行为与组件类型语义保持一致 |
-| 4 | `collection` | collection、base、tree | 待办 | CollectionUtils 拆分与热点 |
+| 4 | `collection` | collection、base、tree | ✅ 已完成 | CollectionUtils 拆门面 + CollectionQueryOps/CollectionConvertOps；isContainAny/getOne/getFirst/getLast/eq(Set)/createSet/getList(String,regex) 去 Stream 管道改为直接循环（45 个公开方法签名与文档保持） |
 | 5 | `math` | math、fraction | 待办 | RandomUtils/BigDecimalUtils 等 |
 | 6 | `datetime` | DateUtils / LocalDateUtils / DateFormat | 待办 | SimpleDateFormat 池与解析热点 |
 | 7 | `text` | text、regex、html、template、token | 待办 | 正则缓存/模板/HTML 扫描 |
 | 8 | `crypto` | crypto、digest、AlgorithmType、EncryptionUtils | 待办 | 摘要池与加解密热点 |
 | 9 | `concurrent` | concurrent | 待办 | 线程池/限频/ThreadLocal |
-| 10 | `pool` | pool | 待办 | ConcurrentPool 并发热路径 |
+| 10 | `pool` | pool | 待办 | ConcurrentPool 并发热路径；已知：ConcurrentPoolPolicyTest.testUnboundedQueueQueueFirstNeverExceedsCore 的 2s awaitCondition 偶发超时 flake，待本任务加固 |
 | 11 | `cache` | cache | 待办 | SimpleCacheHelper/条目模型 |
 | 12 | `bean` | bean、converter、copier | 待办 | BeanCopier/转换器注册表 |
 | 13 | `io` | io、cache、cache.store、cache.exception | 待办 | 旧缓存流收口 + IOUtils 性能 |
