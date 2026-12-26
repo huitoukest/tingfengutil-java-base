@@ -1,6 +1,5 @@
 package com.tingfeng.util.java.base.math;
 
-import com.tingfeng.util.java.base.array.ArrayUtils;
 import com.tingfeng.util.java.base.math.RandomType;
 import com.tingfeng.util.java.base.lang.ObjectUtils;
 import com.tingfeng.util.java.base.lang.StringUtils;
@@ -13,7 +12,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
 /**
  * 生成随机数/随机字符串的一个工具类
@@ -33,27 +31,77 @@ public class RandomUtils {
      */
     private static final String AMBIGUOUS_CHARS = "0O1lI";
 
+    private static final char[] DIGIT_CHARS = RandomType.NUMBER.getStrValue().toCharArray();
+    private static final char[] LOWER_CHARS = RandomType.LOWER_CHAR.getStrValue().toCharArray();
+    private static final char[] UPPER_CHARS = RandomType.UPPER_CHAR.getStrValue().toCharArray();
+    private static final char[] LETTER_CHARS = concatChars(LOWER_CHARS, UPPER_CHARS);
+    private static final char[] DEFAULT_RANDOM_CHARS = concatChars(DIGIT_CHARS, LOWER_CHARS, UPPER_CHARS);
+
     /**
      * 剔除易混淆字符后的随机字符串字符集(数字+小写字母+大写字母)，本地计算，不污染RANDOM_TYPE_MAP缓存
      */
-    private static final char[] RANDOM_STRING_EXCLUDE_AMBIGUOUS_CHARS = Stream.of(
-            RandomType.NUMBER.getStrValue(),
-            RandomType.LOWER_CHAR.getStrValue(),
-            RandomType.UPPER_CHAR.getStrValue())
-            .collect(Collectors.joining())
-            .chars()
-            .filter(c -> AMBIGUOUS_CHARS.indexOf(c) < 0)
-            .collect(StringBuilder::new, (sb, c) -> sb.append((char) c), StringBuilder::append)
-            .toString()
-            .toCharArray();
+    private static final char[] RANDOM_STRING_EXCLUDE_AMBIGUOUS_CHARS =
+            excludeChars(DEFAULT_RANDOM_CHARS, AMBIGUOUS_CHARS);
+
+    private static char[] concatChars(char[]... arrays) {
+        int total = 0;
+        for (char[] array : arrays) {
+            total += array.length;
+        }
+        char[] result = new char[total];
+        int offset = 0;
+        for (char[] array : arrays) {
+            System.arraycopy(array, 0, result, offset, array.length);
+            offset += array.length;
+        }
+        return result;
+    }
+
+    private static char[] excludeChars(char[] source, String excluded) {
+        char[] buffer = new char[source.length];
+        int count = 0;
+        for (char c : source) {
+            if (excluded.indexOf(c) < 0) {
+                buffer[count++] = c;
+            }
+        }
+        return Arrays.copyOf(buffer, count);
+    }
 
     private static char[] getRandomValue(RandomType... randomTypes) {
-        String key = ArrayUtils.join(randomTypes);
-        return RANDOM_TYPE_MAP.computeIfAbsent(key, k -> {
-            String strValue = Stream.of(randomTypes)
-                    .map(RandomType::getStrValue)
-                    .collect(Collectors.joining());
-            return strValue.toCharArray();
+        StringBuilder keyBuilder = new StringBuilder();
+        for (int i = 0; i < randomTypes.length; i++) {
+            if (i > 0) {
+                keyBuilder.append(',');
+            }
+            keyBuilder.append(randomTypes[i].name());
+        }
+        String key = keyBuilder.toString();
+        char[] cached = RANDOM_TYPE_MAP.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        StringBuilder valueBuilder = new StringBuilder();
+        for (RandomType randomType : randomTypes) {
+            valueBuilder.append(randomType.getStrValue());
+        }
+        char[] value = valueBuilder.toString().toCharArray();
+        char[] previous = RANDOM_TYPE_MAP.putIfAbsent(key, value);
+        return previous != null ? previous : value;
+    }
+
+    private static String randomStringWithChars(int length, char[] chars) {
+        if (length < 0) {
+            throw new IllegalArgumentException("随机字符串长度不能小于0: " + length);
+        }
+        final char[] source = chars;
+        return StringUtils.doAppend(sb -> {
+            ThreadLocalRandom random = ThreadLocalRandom.current();
+            int arrayLength = source.length;
+            for (int i = 0; i < length; i++) {
+                sb.append(source[random.nextInt(arrayLength)]);
+            }
+            return sb.toString();
         });
     }
 
@@ -64,7 +112,7 @@ public class RandomUtils {
      * @return 随机字符串
      */
     public static String randomString(int length) {
-        return randomString(length, RandomType.NUMBER, RandomType.LOWER_CHAR, RandomType.UPPER_CHAR);
+        return randomStringWithChars(length, DEFAULT_RANDOM_CHARS);
     }
 
     /**
@@ -81,14 +129,7 @@ public class RandomUtils {
         if (randomTypes == null || randomTypes.length == 0) {
             throw new IllegalArgumentException("随机字符类型不能为空");
         }
-        char[] chars = getRandomValue(randomTypes);
-        int arrayLength = chars.length;
-        return StringUtils.doAppend(sb -> {
-            for (int i = 0; i < length; i++) {
-                sb.append(chars[ThreadLocalRandom.current().nextInt(arrayLength)]);
-            }
-            return sb.toString();
-        });
+        return randomStringWithChars(length, getRandomValue(randomTypes));
     }
 
     /**
@@ -98,7 +139,7 @@ public class RandomUtils {
      * @return 随机字符串
      */
     public static String randomLetterString(int length) {
-        return randomString(length, RandomType.LOWER_CHAR, RandomType.UPPER_CHAR);
+        return randomStringWithChars(length, LETTER_CHARS);
     }
 
     /**
@@ -108,7 +149,7 @@ public class RandomUtils {
      * @return 随机字符串
      */
     public static String randomUpperString(int length) {
-        return randomString(length, RandomType.UPPER_CHAR);
+        return randomStringWithChars(length, UPPER_CHARS);
     }
 
     /**
@@ -118,7 +159,7 @@ public class RandomUtils {
      * @return 随机字符串
      */
     public static String randomLowerString(int length) {
-        return randomString(length, RandomType.LOWER_CHAR);
+        return randomStringWithChars(length, LOWER_CHARS);
     }
 
     /**
@@ -128,7 +169,7 @@ public class RandomUtils {
      * @return 随机字符串
      */
     public static String randomNumberString(int length) {
-        return randomString(length, RandomType.NUMBER);
+        return randomStringWithChars(length, DIGIT_CHARS);
     }
 
     /**
@@ -374,16 +415,7 @@ public class RandomUtils {
      * @return 随机字符串
      */
     public static String randomStringExcludeAmbiguous(int length) {
-        if (length < 0) {
-            throw new IllegalArgumentException("随机字符串长度不能小于0: " + length);
-        }
-        char[] chars = RANDOM_STRING_EXCLUDE_AMBIGUOUS_CHARS;
-        return StringUtils.doAppend(sb -> {
-            for (int i = 0; i < length; i++) {
-                sb.append(chars[ThreadLocalRandom.current().nextInt(chars.length)]);
-            }
-            return sb.toString();
-        });
+        return randomStringWithChars(length, RANDOM_STRING_EXCLUDE_AMBIGUOUS_CHARS);
     }
 
     /**
