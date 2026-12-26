@@ -6,7 +6,7 @@
 | 序号 | 任务包 | 范围 | 状态 | 备注 |
 |---:|---|---|---|---|
 | 1 | `support` | log / exception / test / stopwatch | ✅ 已完成 | TestUtils→门面+3 个包私有 Ops（TestOpsSupport/ConcurrentTestOps/ConcurrencyDiagnosticOps/TimeoutTestOps）；补齐 withResults/withBarrier 超时异常；LogUtils 新增 isWarnEnabled/isErrorEnabled，级别关闭时跳过 String.format 与参数 toString；新增 LogUtilsTest |
-| 2 | `lang` | lang、base、function、reflect、runtime | 待办 | EnumUtils 等大工具拆分与热点审查 |
+| 2 | `lang` | lang、base、function、reflect、runtime | ✅ 已完成 | EnumUtils 拆门面+EnumLookupOps（54 个公开方法不变）；枚举缓存改嵌套 Map 去掉热路径 UnionKey 分配；6 处 Stream 改直接循环；StringSearchOps 2 处正则编译改走 RegExpUtils 有界缓存 |
 | 3 | `array` | ArrayUtils + Array*Ops | 待办 | 已拆门面+5 Ops，待性能审查 |
 | 4 | `collection` | collection、base、tree | 待办 | CollectionUtils 拆分与热点 |
 | 5 | `math` | math、fraction | 待办 | RandomUtils/BigDecimalUtils 等 |

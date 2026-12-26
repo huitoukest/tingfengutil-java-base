@@ -202,7 +202,7 @@ class StringSearchOps {
             ++spIndex;
         }
         List<Integer> positions = new ArrayList<>();
-        Pattern p = Pattern.compile(regExp, Pattern.CASE_INSENSITIVE);
+        Pattern p = RegExpUtils.getPattern(regExp, Pattern.CASE_INSENSITIVE);
         Matcher matcher = p.matcher(str);
         while (matcher.find() && spIndex < sp.length) {
             positions.add(lastIndex + 1);
@@ -228,7 +228,7 @@ class StringSearchOps {
         if (str == null || regExp == null) {
             return Collections.emptySet();
         }
-        Pattern p = Pattern.compile(regExp, Pattern.CASE_INSENSITIVE);
+        Pattern p = RegExpUtils.getPattern(regExp, Pattern.CASE_INSENSITIVE);
         Matcher matcher = p.matcher(str);
         // 范型
         Set<String> result = new HashSet<String>();// 目的是：相同的字符串只返回一个。。。 不重复元素
