@@ -21,7 +21,7 @@
 | 14 | `file` | file、strategy、csv | ✅ 复核完成 | FileUtils 门面 + 包级私有 File*Ops/strategy 已符合规范；拷贝策略使用固定缓冲/Channel 零拷贝、异步背压与进度回调；CSV 复用 BeanCopier 转换；本轮复核无安全高收益改动 |
 | 15 | `retry` | retry、strategies | ✅ 复核完成 | RetryUtils 门面 + RetryerBuilder/Retryer 职责清晰；退避/等待/停止策略均为独立小类（O(1) 计算，无共享可变状态）；本轮复核无改动 |
 | 16 | `version` | version | ✅ 复核完成 | VersionUtils 门面 + VersionParser SPI + PatternVersionParser（编译一次 Pattern 复用）；文件均 <200 行，结构清晰；本轮复核无改动 |
-| 17 | `net` | net 核心、transport、transport.pool、body、cookie、sse | 待办 | HTTP 栈与连接池 |
+| 17 | `net` | net 核心、transport、transport.pool、body、cookie、sse | ✅ 复核完成 | HTTP 根包公共 API + 包级私有 HttpExecutor/CancellableFuture；transport SPI + JdkHttpTransport/PooledSocketTransport 双实现；body BodyStore、cookie、sse 子包边界清晰；已有连接池/流式/背压/多测试覆盖，本轮复核无改动 |
 | 18 | `net.soap` | soap、spi、impl、wsdl、annotation | 待办 | impl 收紧 + 协议性能 |
 | 19 | `gis` | gis、op | 待办 | 算子与坐标转换 |
 | 20 | `validate` + `common.constant` | ValidateUtils、全局常量 | 待办 | 收尾小包 |
