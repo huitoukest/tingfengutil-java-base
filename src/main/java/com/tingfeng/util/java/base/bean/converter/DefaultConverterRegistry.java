@@ -1,8 +1,8 @@
 package com.tingfeng.util.java.base.bean.converter;
 
 import com.tingfeng.util.java.base.bean.converter.defaults.DefaultConverters;
-import com.tingfeng.util.java.base.common.collection.ReadWriteArrayList;
-import com.tingfeng.util.java.base.lang.support.ClassUtils;
+import com.tingfeng.util.java.base.collection.base.ReadWriteArrayList;
+import com.tingfeng.util.java.base.lang.reflect.ClassUtils;
 import com.tingfeng.util.java.base.lang.base.UnionKey;
 
 import java.util.*;

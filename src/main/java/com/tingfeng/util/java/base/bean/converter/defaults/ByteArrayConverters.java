@@ -134,7 +134,7 @@ public final class ByteArrayConverters {
         try {
             return java.io.File.createTempFile("converter_", ".tmp");
         } catch (java.io.IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 }

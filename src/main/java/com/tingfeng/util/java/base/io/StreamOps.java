@@ -40,11 +40,11 @@ import java.util.function.Consumer;
  * - 按行读取：readLines/readLinesToList
  * - 资源关闭：closeQuietly
  *
- * 本类为 IOUtils 拆分产物，IOUtils 门面委托本类方法，公开行为与拆分前完全一致。
+ * 包级私有实现，不对外暴露；统一通过 {@link IOUtils} 门面调用。
  *
  * @author huitoukest
  */
-public final class StreamOps {
+final class StreamOps {
 
     /**
      * 默认缓冲区大小：4KB
@@ -111,7 +111,7 @@ public final class StreamOps {
      * File转换为输入流
      * @param file 文件
      * @return InputStream
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果读取失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果读取失败
      */
     public static InputStream toInputStream(File file) {
         if (file == null) {
@@ -120,7 +120,7 @@ public final class StreamOps {
         try {
             return new BufferedInputStream(new FileInputStream(file));
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(
+            throw new com.tingfeng.util.java.base.support.exception.IOException(
                 "Failed to open file: " + file.getPath(), e);
         }
     }
@@ -129,7 +129,7 @@ public final class StreamOps {
      * Path转换为输入流
      * @param path 文件路径
      * @return InputStream
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果读取失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果读取失败
      */
     public static InputStream toInputStream(Path path) {
         if (path == null) {
@@ -138,7 +138,7 @@ public final class StreamOps {
         try {
             return new BufferedInputStream(Files.newInputStream(path));
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("Failed to open path: " + path, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("Failed to open path: " + path, e);
         }
     }
 
@@ -146,7 +146,7 @@ public final class StreamOps {
      * URL转换为输入流
      * @param url URL资源
      * @return InputStream
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果打开连接失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果打开连接失败
      */
     public static InputStream toInputStream(URL url) {
         if (url == null) {
@@ -155,7 +155,7 @@ public final class StreamOps {
         try {
             return new BufferedInputStream(url.openStream());
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("Failed to open URL: " + url, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("Failed to open URL: " + url, e);
         }
     }
 
@@ -163,7 +163,7 @@ public final class StreamOps {
      * URI转换为输入流
      * @param uri URI资源
      * @return InputStream
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果打开连接失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果打开连接失败
      */
     public static InputStream toInputStream(URI uri) {
         if (uri == null) {
@@ -172,7 +172,7 @@ public final class StreamOps {
         try {
             return new BufferedInputStream(uri.toURL().openStream());
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("Failed to open URI: " + uri, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("Failed to open URI: " + uri, e);
         }
     }
 
@@ -207,7 +207,7 @@ public final class StreamOps {
             }
             return bos.toByteArray();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 
@@ -273,7 +273,7 @@ public final class StreamOps {
             }
             return sb.toString();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 
@@ -305,7 +305,7 @@ public final class StreamOps {
      * 读取完成后自动关闭连接；null → IllegalArgumentException
      * @param url URL 资源
      * @return 字节数组
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果读取失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果读取失败
      */
     public static byte[] toByteArray(URL url) {
         if (url == null) {
@@ -314,7 +314,7 @@ public final class StreamOps {
         try (InputStream input = url.openStream()) {
             return toByteArray(input);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("Failed to read from URL: " + url, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("Failed to read from URL: " + url, e);
         }
     }
 
@@ -323,7 +323,7 @@ public final class StreamOps {
      * 读取完成后自动关闭连接；null → IllegalArgumentException
      * @param uri URI 资源
      * @return 字节数组
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果读取失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果读取失败
      */
     public static byte[] toByteArray(URI uri) {
         if (uri == null) {
@@ -332,7 +332,7 @@ public final class StreamOps {
         try (InputStream input = uri.toURL().openStream()) {
             return toByteArray(input);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("Failed to read from URI: " + uri, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("Failed to read from URI: " + uri, e);
         }
     }
 
@@ -341,7 +341,7 @@ public final class StreamOps {
      * 读取完成后自动关闭文件；null → IllegalArgumentException
      * @param file 文件
      * @return 字节数组
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果读取失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果读取失败
      */
     public static byte[] toByteArray(File file) {
         if (file == null) {
@@ -350,7 +350,7 @@ public final class StreamOps {
         try (InputStream input = new FileInputStream(file)) {
             return toByteArray(input);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(
+            throw new com.tingfeng.util.java.base.support.exception.IOException(
                 "Failed to read file: " + file.getPath(), e);
         }
     }
@@ -360,7 +360,7 @@ public final class StreamOps {
      * 读取完成后自动关闭文件；null → IllegalArgumentException
      * @param path 文件路径
      * @return 字节数组
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果读取失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果读取失败
      */
     public static byte[] toByteArray(Path path) {
         if (path == null) {
@@ -369,7 +369,7 @@ public final class StreamOps {
         try (InputStream input = Files.newInputStream(path)) {
             return toByteArray(input);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("Failed to read path: " + path, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("Failed to read path: " + path, e);
         }
     }
 
@@ -413,7 +413,7 @@ public final class StreamOps {
      *   调用方继续使用原始流读取会丢失该字节，建议先 BufferedInputStream 包装。
      * @param input 输入流
      * @return true 表示空流或 null
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果读取失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果读取失败
      */
     public static boolean isEmpty(InputStream input) {
         if (input == null) {
@@ -434,7 +434,7 @@ public final class StreamOps {
             pushback.unread(b);
             return false;
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 
@@ -445,7 +445,7 @@ public final class StreamOps {
      * @param input1 输入流 1
      * @param input2 输入流 2
      * @return true 表示内容完全一致
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果读取失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果读取失败
      */
     public static boolean contentEquals(InputStream input1, InputStream input2) {
         if (input1 == null || input2 == null) {
@@ -470,7 +470,7 @@ public final class StreamOps {
                 }
             }
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 
@@ -482,7 +482,7 @@ public final class StreamOps {
      * @param input 输入流
      * @param n 需要跳过的字节数
      * @return 实际跳过的字节数（成功时为 n）
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果不足 n 字节或读取失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果不足 n 字节或读取失败
      */
     public static long skipFully(InputStream input, long n) {
         if (input == null) {
@@ -502,13 +502,13 @@ public final class StreamOps {
                 // skip() 返回 0：read-discard 逐字节推进，防止死循环
                 int b = input.read();
                 if (b == -1) {
-                    throw new com.tingfeng.util.java.base.lang.exception.IOException(
+                    throw new com.tingfeng.util.java.base.support.exception.IOException(
                         "Unable to skip " + n + " bytes, EOF reached after skipping " + (n - remaining) + " bytes");
                 }
                 remaining--;
             }
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
         return n;
     }
@@ -542,7 +542,7 @@ public final class StreamOps {
      * @param input 输入流
      * @param buffer 缓冲区
      * @throws IllegalArgumentException input 或 buffer 为 null
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 源流 EOF 提前或读取失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 源流 EOF 提前或读取失败
      */
     public static void readFully(InputStream input, byte[] buffer) {
         if (input == null) {
@@ -559,13 +559,13 @@ public final class StreamOps {
             while (offset < buffer.length) {
                 int len = input.read(buffer, offset, buffer.length - offset);
                 if (len == -1) {
-                    throw new com.tingfeng.util.java.base.lang.exception.IOException(
+                    throw new com.tingfeng.util.java.base.support.exception.IOException(
                         "Unable to read " + buffer.length + " bytes, EOF reached after reading " + offset + " bytes");
                 }
                 offset += len;
             }
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 
@@ -651,7 +651,7 @@ public final class StreamOps {
                 lineConsumer.accept(line);
             }
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 
@@ -672,7 +672,7 @@ public final class StreamOps {
                 lineConsumer.accept(line);
             }
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 
@@ -714,7 +714,7 @@ public final class StreamOps {
      * @param input 输入流
      * @param n 期望读取字节数
      * @return 实际读取的字节数组（EOF 提前结束时少于 n）
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果读取失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果读取失败
      */
     public static byte[] readNBytes(InputStream input, int n) {
         if (input == null || n <= 0) {
@@ -733,7 +733,7 @@ public final class StreamOps {
                 remaining -= len;
             }
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
         return out.toByteArray();
     }
@@ -831,74 +831,6 @@ public final class StreamOps {
             }
         }
         return new ByteArrayInputStream(sb.toString().getBytes(charset));
-    }
-
-    /**
-     * 惰性行迭代器
-     * - 惰性读取：hasNext() 时才从底层流读取下一行
-     * - close() 关闭底层流（经 BufferedReader 链传播至原始输入流）
-     * - 与 try-with-resources 兼容（实现 AutoCloseable）
-     */
-    public static class LineIterator implements Iterator<String>, AutoCloseable {
-
-        private final BufferedReader reader;
-        private String nextLine;
-        private boolean exhausted;
-
-        private LineIterator(InputStream input, Charset charset) {
-            this.reader = new BufferedReader(new InputStreamReader(input, charset), BUFFER_SIZE);
-        }
-
-        private LineIterator(Reader reader) {
-            this.reader = new BufferedReader(reader, BUFFER_SIZE);
-        }
-
-        /**
-         * 是否有下一行
-         * @return true 表示还有未消费的行
-         */
-        @Override
-        public boolean hasNext() {
-            if (nextLine != null) {
-                return true;
-            }
-            if (exhausted) {
-                return false;
-            }
-            try {
-                nextLine = reader.readLine();
-                if (nextLine == null) {
-                    exhausted = true;
-                    return false;
-                }
-                return true;
-            } catch (IOException e) {
-                throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
-            }
-        }
-
-        /**
-         * 返回下一行
-         * @return 下一行内容
-         * @throws java.util.NoSuchElementException 无更多行时
-         */
-        @Override
-        public String next() {
-            if (!hasNext()) {
-                throw new NoSuchElementException("No more lines");
-            }
-            String line = nextLine;
-            nextLine = null;
-            return line;
-        }
-
-        /**
-         * 关闭迭代器并释放底层流（安静模式，异常不抛出）
-         */
-        @Override
-        public void close() {
-            StreamOps.closeQuietly(reader);
-        }
     }
 
     // ==================== 资源关闭 ====================

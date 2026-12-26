@@ -18,7 +18,7 @@ public interface CacheWriter {
      * 写入指定索引的缓存块
      * @param blockIndex 块索引（从 0 起）
      * @param data 块数据，不允许为 null
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 缓存写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 缓存写入失败
      */
     void write(long blockIndex, byte[] data);
 }

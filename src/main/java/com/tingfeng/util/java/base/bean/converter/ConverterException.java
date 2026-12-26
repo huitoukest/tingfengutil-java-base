@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.bean.converter;
 
-import com.tingfeng.util.java.base.lang.exception.BaseException;
+import com.tingfeng.util.java.base.support.exception.BaseException;
 
 /**
  * 转换异常

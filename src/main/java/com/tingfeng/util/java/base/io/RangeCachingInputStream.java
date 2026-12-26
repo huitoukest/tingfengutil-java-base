@@ -62,7 +62,7 @@ public class RangeCachingInputStream extends InputStream {
      * @param end 输出终点（不含，半开区间）；end <= 0 表示读到 source 末尾
      * @param reader 缓存读取器
      * @param writer 缓存写入器
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 构造定位失败（source 短于定位目标）
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 构造定位失败（source 短于定位目标）
      */
     public RangeCachingInputStream(InputStream source, long start, long end,
             CacheReader reader, CacheWriter writer) {
@@ -77,7 +77,7 @@ public class RangeCachingInputStream extends InputStream {
      * @param reader 缓存读取器
      * @param writer 缓存写入器
      * @param blockSize 块大小（字节），必须为正数
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 构造定位失败（source 短于定位目标）
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 构造定位失败（source 短于定位目标）
      */
     public RangeCachingInputStream(InputStream source, long start, long end,
             CacheReader reader, CacheWriter writer, long blockSize) {
@@ -95,7 +95,7 @@ public class RangeCachingInputStream extends InputStream {
      * @param writer 缓存写入器
      * @param blockSize 块大小（字节），必须为正数
      * @param cacheKey 源身份标识，可为 null
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 构造定位失败（source 短于定位目标）
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 构造定位失败（source 短于定位目标）
      */
     public RangeCachingInputStream(InputStream source, long start, long end,
             CacheReader reader, CacheWriter writer, long blockSize, String cacheKey) {
@@ -293,7 +293,7 @@ public class RangeCachingInputStream extends InputStream {
         byte[] data = null;
         try {
             data = cacheReader.read(blockIndex);
-        } catch (com.tingfeng.util.java.base.lang.exception.IOException e) {
+        } catch (com.tingfeng.util.java.base.support.exception.IOException e) {
             data = null;
         }
         // 步骤 3：命中校验（精确期望块长；end<=0 仅满块命中，陈旧部分块永不过校验）
@@ -339,7 +339,7 @@ public class RangeCachingInputStream extends InputStream {
             if (total == expectedLen) {
                 try {
                     cacheWriter.write(blockIndex, data);
-                } catch (com.tingfeng.util.java.base.lang.exception.IOException e) {
+                } catch (com.tingfeng.util.java.base.support.exception.IOException e) {
                     // 写失败降级：缓存未生效但读路径不受影响
                 }
             }

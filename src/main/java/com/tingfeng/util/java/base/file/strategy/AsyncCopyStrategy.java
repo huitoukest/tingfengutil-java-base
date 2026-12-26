@@ -1,6 +1,5 @@
 package com.tingfeng.util.java.base.file.strategy;
 
-import com.tingfeng.util.java.base.file.FileUtils;
 import com.tingfeng.util.java.base.io.IOUtils;
 
 import java.io.File;
@@ -49,7 +48,7 @@ public class AsyncCopyStrategy implements FileCopyStrategy {
      * 私有构造器，通过工厂方法创建
      */
     private AsyncCopyStrategy(int bufferSize, int backPressureLimit) {
-        this.bufferSize = bufferSize > 0 ? bufferSize : FileUtils.BUFFER_SIZE;
+        this.bufferSize = bufferSize > 0 ? bufferSize : DEFAULT_BUFFER_SIZE;
         this.backPressureLimit = backPressureLimit > 0 ? backPressureLimit : IOUtils.DEFAULT_BACK_PRESSURE_BUFFER_SIZE;
     }
 
@@ -58,7 +57,7 @@ public class AsyncCopyStrategy implements FileCopyStrategy {
      * @return 新的 AsyncCopyStrategy 实例（非单例）
      */
     public static AsyncCopyStrategy create() {
-        return new AsyncCopyStrategy(FileUtils.BUFFER_SIZE, IOUtils.DEFAULT_BACK_PRESSURE_BUFFER_SIZE);
+        return new AsyncCopyStrategy(DEFAULT_BUFFER_SIZE, IOUtils.DEFAULT_BACK_PRESSURE_BUFFER_SIZE);
     }
 
     /**

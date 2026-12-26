@@ -362,7 +362,7 @@ public class ConcatenatedInputStreamTest {
             try {
                 stream.read();
                 Assert.fail("expected project IOException");
-            } catch (com.tingfeng.util.java.base.lang.exception.IOException expected) {
+            } catch (com.tingfeng.util.java.base.support.exception.IOException expected) {
                 // 预期异常
             }
         }

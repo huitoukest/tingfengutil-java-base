@@ -1,7 +1,7 @@
 package com.tingfeng.util.java.base.crypto;
 
-import com.tingfeng.util.java.base.common.constant.EncryptionAlgorithmType;
-import com.tingfeng.util.java.base.lang.exception.BaseException;
+import com.tingfeng.util.java.base.crypto.EncryptionAlgorithmType;
+import com.tingfeng.util.java.base.support.exception.BaseException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;

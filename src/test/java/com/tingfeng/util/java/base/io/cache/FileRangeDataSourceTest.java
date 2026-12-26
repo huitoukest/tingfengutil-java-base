@@ -1,5 +1,7 @@
 package com.tingfeng.util.java.base.io.cache;
 
+
+import com.tingfeng.util.java.base.io.cache.exception.RangeOutOfBoundsException;
 import org.junit.Assert;
 import org.junit.Rule;
 import org.junit.Test;

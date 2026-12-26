@@ -1,7 +1,7 @@
 package com.tingfeng.util.java.base.lang;
 
 import com.tingfeng.util.java.base.bean.User;
-import com.tingfeng.util.java.base.common.constant.ObjectType;
+import com.tingfeng.util.java.base.lang.base.ObjectType;
 import org.junit.Assert;
 import org.junit.Test;
 

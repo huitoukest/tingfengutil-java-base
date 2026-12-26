@@ -1,7 +1,7 @@
 package com.tingfeng.util.java.base.math;
 
-import com.BaseTest;
-import com.tingfeng.util.java.base.common.constant.RandomType;
+import com.tingfeng.util.java.base.support.test.BaseTest;
+import com.tingfeng.util.java.base.math.RandomType;
 import org.junit.Assert;
 import org.junit.Test;
 

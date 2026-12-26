@@ -7,8 +7,8 @@ import com.tingfeng.util.java.base.net.sse.SseEvent;
 import com.tingfeng.util.java.base.net.sse.SseResult;
 import com.tingfeng.util.java.base.net.support.MockHttpServer;
 import com.tingfeng.util.java.base.net.support.TlsTestSupport;
-import com.tingfeng.util.java.base.net.transport.pool.PoolConfig;
-import com.tingfeng.util.java.base.net.transport.pool.PoolStats;
+import com.tingfeng.util.java.base.net.transport.pool.ConnectionPoolConfig;
+import com.tingfeng.util.java.base.net.transport.pool.ConnectionPoolStats;
 import com.tingfeng.util.java.base.net.transport.pool.PooledSocketTransport;
 import org.junit.Test;
 
@@ -27,7 +27,7 @@ import static org.junit.Assert.fail;
  */
 public class PooledTransportIntegrationTest {
 
-    private static HttpClient pooledClient(PoolConfig poolConfig, HttpConfig httpConfig, InMemoryCookieJar jar) {
+    private static HttpClient pooledClient(ConnectionPoolConfig poolConfig, HttpConfig httpConfig, InMemoryCookieJar jar) {
         return HttpClient.builder()
                 .transport(new PooledSocketTransport(poolConfig))
                 .config(httpConfig == null ? HttpConfig.defaults() : httpConfig)
@@ -40,7 +40,7 @@ public class PooledTransportIntegrationTest {
         MockHttpServer server = MockHttpServer.start();
         try {
             server.resetRemotePorts();
-            HttpClient client = pooledClient(PoolConfig.defaults(), null, null);
+            HttpClient client = pooledClient(ConnectionPoolConfig.defaults(), null, null);
             HttpResponse first = client.get(server.getUrl("/echo")).execute();
             assertTrue(first.getBodyAsString().contains("method=GET"));
             first.close();
@@ -50,7 +50,7 @@ public class PooledTransportIntegrationTest {
             Set<Integer> ports = server.getRemotePorts();
             assertEquals("expected pooled connection reuse, ports=" + ports, 1, ports.size());
             PooledSocketTransport transport = (PooledSocketTransport) client.getTransport();
-            PoolStats stats = transport.getPoolStats();
+            ConnectionPoolStats stats = transport.getPoolStats();
             assertTrue(stats.getReusedCount() >= 1);
 
             // chunked SSE 响应
@@ -85,7 +85,7 @@ public class PooledTransportIntegrationTest {
                             .jitter(0)
                             .build())
                     .build();
-            HttpClient client = pooledClient(PoolConfig.defaults(), config, jar);
+            HttpClient client = pooledClient(ConnectionPoolConfig.defaults(), config, jar);
             assertEquals("cookie-set", client.get(server.getUrl("/cookie/set")).execute().getBodyAsString());
             assertTrue(client.get(server.getUrl("/echo")).execute().getBodyAsString().contains("sid=abc"));
 
@@ -107,7 +107,7 @@ public class PooledTransportIntegrationTest {
     public void testPooledHttpsTrustedHostnameAndMtls() throws Exception {
         MockHttpServer server = MockHttpServer.startHttps(TlsTestSupport.serverContext(false), false);
         try {
-            HttpClient trusted = pooledClient(PoolConfig.defaults(), HttpConfig.builder()
+            HttpClient trusted = pooledClient(ConnectionPoolConfig.defaults(), HttpConfig.builder()
                     .tls(HttpTlsConfig.builder()
                             .sslContext(TlsTestSupport.clientTrustingServer())
                             .protocols("TLSv1.2")
@@ -119,7 +119,7 @@ public class PooledTransportIntegrationTest {
             assertEquals("gzip-response-content",
                     trusted.get(server.getHttpsBaseUrl() + "/gzip").execute().getBodyAsString());
 
-            HttpClient untrusted = pooledClient(PoolConfig.defaults(), HttpConfig.defaults(), null);
+            HttpClient untrusted = pooledClient(ConnectionPoolConfig.defaults(), HttpConfig.defaults(), null);
             try {
                 untrusted.get(server.getHttpsBaseUrl() + "/echo").execute();
                 fail("expected HttpException for untrusted certificate");
@@ -127,7 +127,7 @@ public class PooledTransportIntegrationTest {
                 // expected
             }
 
-            HttpClient badHost = pooledClient(PoolConfig.defaults(), HttpConfig.builder()
+            HttpClient badHost = pooledClient(ConnectionPoolConfig.defaults(), HttpConfig.builder()
                     .tls(HttpTlsConfig.builder()
                             .sslContext(TlsTestSupport.clientTrustingServer())
                             .hostnameVerifier(new javax.net.ssl.HostnameVerifier() {
@@ -153,7 +153,7 @@ public class PooledTransportIntegrationTest {
 
         MockHttpServer mtlsServer = MockHttpServer.startHttps(TlsTestSupport.serverContext(true), true);
         try {
-            HttpClient withoutKey = pooledClient(PoolConfig.defaults(), HttpConfig.builder()
+            HttpClient withoutKey = pooledClient(ConnectionPoolConfig.defaults(), HttpConfig.builder()
                     .tls(HttpTlsConfig.builder()
                             .sslContext(TlsTestSupport.clientTrustingServer())
                             .build())
@@ -164,7 +164,7 @@ public class PooledTransportIntegrationTest {
             } catch (HttpException expected) {
                 // expected
             }
-            HttpClient withKey = pooledClient(PoolConfig.defaults(), HttpConfig.builder()
+            HttpClient withKey = pooledClient(ConnectionPoolConfig.defaults(), HttpConfig.builder()
                     .tls(HttpTlsConfig.builder()
                             .sslContext(TlsTestSupport.clientWithKeyAndTrust())
                             .build())
@@ -183,7 +183,7 @@ public class PooledTransportIntegrationTest {
     public void testPooledAsyncCancel() throws Exception {
         MockHttpServer server = MockHttpServer.start();
         try {
-            HttpClient client = pooledClient(PoolConfig.defaults(), null, null);
+            HttpClient client = pooledClient(ConnectionPoolConfig.defaults(), null, null);
             CompletableFuture<HttpResponse> future = client.get(server.getUrl("/slow?delay=1500"))
                     .executeAsync();
             Thread.sleep(80);

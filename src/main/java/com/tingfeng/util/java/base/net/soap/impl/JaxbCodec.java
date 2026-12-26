@@ -5,7 +5,7 @@ import com.tingfeng.util.java.base.net.soap.SoapCall;
 import com.tingfeng.util.java.base.net.soap.SoapException;
 import com.tingfeng.util.java.base.net.soap.SoapPayloadWriter;
 import com.tingfeng.util.java.base.net.soap.SoapResponseMeta;
-import com.tingfeng.util.java.base.net.soap.inter.SoapPayloadCodec;
+import com.tingfeng.util.java.base.net.soap.spi.SoapPayloadCodec;
 
 import javax.activation.DataHandler;
 import javax.activation.DataSource;

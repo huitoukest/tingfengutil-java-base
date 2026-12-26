@@ -2,7 +2,7 @@ package com.tingfeng.util.java.base.bean;
 
 import com.tingfeng.util.java.base.bean.copier.CopyOptions;
 import com.tingfeng.util.java.base.bean.copier.MapValueProvider;
-import com.tingfeng.util.java.base.common.utils.TestUtils;
+import com.tingfeng.util.java.base.support.test.TestUtils;
 import lombok.Getter;
 import lombok.Setter;
 import org.junit.Assert;
@@ -395,7 +395,7 @@ public class BeanUtilsTest {
     /**
      * 边界测试：targetClass无默认构造器时的异常
      */
-    @Test(expected = com.tingfeng.util.java.base.lang.exception.BaseException.class)
+    @Test(expected = com.tingfeng.util.java.base.support.exception.BaseException.class)
     public void testToBeanNoDefaultConstructor() {
         NoDefaultConstructorBean source = new NoDefaultConstructorBean(100);
 

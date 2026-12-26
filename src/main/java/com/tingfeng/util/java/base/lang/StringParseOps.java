@@ -1,9 +1,10 @@
 package com.tingfeng.util.java.base.lang;
 
 import com.tingfeng.util.java.base.lang.base.Tuple2;
-import com.tingfeng.util.java.base.lang.inter.returnfunction.FunctionROne;
 import com.tingfeng.util.java.base.text.PatternStr;
 import com.tingfeng.util.java.base.text.RegExpUtils;
+
+import java.util.function.Function;
 
 /**
  * 字符串数值解析与类型判断操作实现。
@@ -36,12 +37,12 @@ class StringParseOps {
 
     }
 
-    static <T> T getValue(String value, T emptyValue, T defaultValue, FunctionROne<T, String> convert) {
+    static <T> T getValue(String value, T emptyValue, T defaultValue, Function<String, T> convert) {
         if (isEmpty(value)) {
             return emptyValue;
         }
         try {
-            return convert.run(value);
+            return convert.apply(value);
         } catch (Exception e) {
             return defaultValue;
         }

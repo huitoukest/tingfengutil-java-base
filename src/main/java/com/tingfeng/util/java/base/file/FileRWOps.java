@@ -6,10 +6,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.function.BiFunction;
 
 import com.tingfeng.util.java.base.io.IOUtils;
-import com.tingfeng.util.java.base.lang.base.Base64ConvertToStringI;
-import com.tingfeng.util.java.base.lang.exception.StreamCloseException;
+import com.tingfeng.util.java.base.support.exception.StreamCloseException;
 
 /**
  * 文件同步读写与行写入操作实现。
@@ -31,13 +31,13 @@ class FileRWOps {
 	 */
 	static byte[] readFileToByteArray(File file) {
 		if (file == null || !file.exists()) {
-			throw new com.tingfeng.util.java.base.lang.exception.FileNotFoundException(
+			throw new com.tingfeng.util.java.base.support.exception.FileNotFoundException(
 				"File not found: " + file);
 		}
 		try (FileInputStream fis = new FileInputStream(file)) {
 			return IOUtils.toByteArray(fis);
 		} catch (IOException e) {
-			throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+			throw new com.tingfeng.util.java.base.support.exception.IOException(e);
 		}
 	}
 
@@ -49,13 +49,13 @@ class FileRWOps {
 	 */
 	static String readFileToString(File file, Charset charset) {
 		if (file == null || !file.exists()) {
-			throw new com.tingfeng.util.java.base.lang.exception.FileNotFoundException(
+			throw new com.tingfeng.util.java.base.support.exception.FileNotFoundException(
 				"File not found: " + file);
 		}
 		try (FileInputStream fis = new FileInputStream(file)) {
 			return IOUtils.toString(fis, charset);
 		} catch (IOException e) {
-			throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+			throw new com.tingfeng.util.java.base.support.exception.IOException(e);
 		}
 	}
 
@@ -90,7 +90,7 @@ class FileRWOps {
 				fos.flush();
 			}
 		} catch (IOException e) {
-			throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+			throw new com.tingfeng.util.java.base.support.exception.IOException(e);
 		}
 	}
 
@@ -116,7 +116,7 @@ class FileRWOps {
 				fos.flush();
 			}
 		} catch (IOException e) {
-			throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+			throw new com.tingfeng.util.java.base.support.exception.IOException(e);
 		}
 	}
 
@@ -134,10 +134,10 @@ class FileRWOps {
 	/**
 	 * 将一个文件的内容读取出来,并转换成为字符串的方式来返回相应的内容
 	 * @param file
-	 * @param base64ConvertToStringI
+	 * @param base64ConvertToString 将字节数组与起始偏移转换为字符串的函数
 	 * @return 文件对应的base64字符串
 	 */
-	static String transFileToString(File file, Base64ConvertToStringI base64ConvertToStringI) {
+	static String transFileToString(File file, BiFunction<byte[], Integer, String> base64ConvertToString) {
 		if (file == null || !file.exists()) {
 			return null;
 		}
@@ -154,9 +154,9 @@ class FileRWOps {
 			while ((readLength = is.read(bs)) != -1) {
 				bos.write(bs, 0, readLength);
 			}
-			content = base64ConvertToStringI.convertToString(bos.toByteArray(), 0);
+			content = base64ConvertToString.apply(bos.toByteArray(), 0);
 		} catch (IOException e) {
-			throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+			throw new com.tingfeng.util.java.base.support.exception.IOException(e);
 		} finally {
 			try {
 				if (bos != null) {
@@ -222,7 +222,7 @@ class FileRWOps {
 			writer.newLine();
 			writer.flush();
 		} catch (IOException e) {
-			throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+			throw new com.tingfeng.util.java.base.support.exception.IOException(e);
 		}
 	}
 
@@ -278,7 +278,7 @@ class FileRWOps {
 					StandardOpenOption.TRUNCATE_EXISTING};
 			Files.write(file.toPath(), lines, charset, options);
 		} catch (IOException e) {
-			throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+			throw new com.tingfeng.util.java.base.support.exception.IOException(e);
 		}
 	}
 }

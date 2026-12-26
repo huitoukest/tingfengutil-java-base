@@ -1,7 +1,6 @@
 package com.tingfeng.util.java.base.file.strategy;
 
-import com.tingfeng.util.java.base.file.FileUtils;
-import com.tingfeng.util.java.base.lang.exception.BaseException;
+import com.tingfeng.util.java.base.support.exception.BaseException;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -22,7 +21,7 @@ import java.nio.channels.FileChannel;
 public class ChannelCopyStrategy implements FileCopyStrategy {
 
     /**
-     * 默认缓冲区大小（与 FileUtils.BUFFER_SIZE 保持一致）
+     * 默认缓冲区大小（与 FileCopyStrategy.DEFAULT_BUFFER_SIZE 保持一致）
      */
     private final int bufferSize;
 
@@ -30,7 +29,7 @@ public class ChannelCopyStrategy implements FileCopyStrategy {
      * 创建Channel拷贝策略（使用默认缓冲区大小）
      */
     public ChannelCopyStrategy() {
-        this(FileUtils.BUFFER_SIZE);
+        this(DEFAULT_BUFFER_SIZE);
     }
 
     /**
@@ -38,7 +37,7 @@ public class ChannelCopyStrategy implements FileCopyStrategy {
      * @param bufferSize 缓冲区大小（字节）
      */
     public ChannelCopyStrategy(int bufferSize) {
-        this.bufferSize = bufferSize > 0 ? bufferSize : FileUtils.BUFFER_SIZE;
+        this.bufferSize = bufferSize > 0 ? bufferSize : DEFAULT_BUFFER_SIZE;
     }
 
     @Override

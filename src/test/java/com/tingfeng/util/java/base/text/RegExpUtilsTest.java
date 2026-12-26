@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.text;
 
-import com.tingfeng.util.java.base.common.utils.TestUtils;
+import com.tingfeng.util.java.base.support.test.TestUtils;
 import com.tingfeng.util.java.base.text.regex.RegexCache;
 import org.junit.Assert;
 import org.junit.Test;

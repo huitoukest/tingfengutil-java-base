@@ -1,8 +1,8 @@
 package com.tingfeng.util.java.base.pool;
 
-import com.tingfeng.util.java.base.common.utils.TestUtils;
-import com.tingfeng.util.java.base.lang.base.DeadlockResult;
-import com.tingfeng.util.java.base.lang.base.ExpectedInterruptBehavior;
+import com.tingfeng.util.java.base.support.test.TestUtils;
+import com.tingfeng.util.java.base.support.test.DeadlockResult;
+import com.tingfeng.util.java.base.support.test.ExpectedInterruptBehavior;
 import org.junit.Assert;
 import org.junit.Test;
 

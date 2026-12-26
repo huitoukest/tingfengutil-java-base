@@ -112,9 +112,13 @@ public interface Constants {
 | Rabbit 模式 | 三参 -> 二参 -> 一参重载链 |
 | 转换方法命名 | `getAByB()` 或 `toXXX()`，视与哪个类更紧密 |
 | StringBuilder 池 | 用 `FixedPoolHelper` 复用 StringBuilder，避免频繁创建 |
-| 日志 | 统一通过 `com.tingfeng.util.java.base.LogUtils`（SLF4J→Log4j，缺类回退 `System.out/err`），禁止直接使用 slf4j/@Slf4j/commons-logging/System.out，详见「日志规范」 |
+| 日志 | 统一通过 `com.tingfeng.util.java.base.support.log.LogUtils`（SLF4J→Log4j，缺类回退 `System.out/err`），禁止直接使用 slf4j/@Slf4j/commons-logging/System.out，详见「日志规范」 |
 | 自研优先 | 所有常量与方法优先复用本工程已有实现：日期格式用 `DateFormat.FORMAT_*`，日期格式化/解析用 `DateUtils`/`LocalDateUtils`，字符串处理优先用 `StringUtils` 等；禁止重复定义已有常量或另写同类实现 |
 | 私有构造器 | 所有工具类必须有 `private XxxUtils() {}` |
+| 大型工具拆分 | public `XxxUtils` 门面委托同包包级私有 `Xxx*Ops`；Ops 不对外暴露（lang/file/io/array 已统一） |
+| 函数式接口 | 0~2 参直接用 JDK `java.util.function`；3~10 参用 `lang.function.FunctionN`/`ConsumerN`（`T1..Tn, R` 参数序、`apply`/`accept` 方法名、支持 `andThen`） |
+| 公共 API 取舍 | 对外工具不因工程内 0 引用而删除；通用能力保留并统一命名/归位，仅能力完全等价于 JDK 或纯内部实现细节时不重复保留 |
+| 支撑设施 | 日志/异常/测试/计时等横切基础设施归 `support.*`，不依赖领域包 |
 | 判空 | 优先用 `null == obj`（左侧常量）防御风格 |
 
 ## 已知待清理项

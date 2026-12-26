@@ -87,7 +87,7 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
         return executor;
     }
 
-    private final PoolConfig poolConfig;
+    private final ConnectionPoolConfig poolConfig;
     /** 路由表并发化，避免 acquire/release 竞争全局锁 */
     private final ConcurrentHashMap<PoolKey, RoutePool> pools =
             new ConcurrentHashMap<PoolKey, RoutePool>();
@@ -107,17 +107,17 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
     private final AtomicLong evictedCount = new AtomicLong();
 
     public PooledSocketTransport() {
-        this(PoolConfig.defaults());
+        this(ConnectionPoolConfig.defaults());
     }
 
-    public PooledSocketTransport(PoolConfig config) {
+    public PooledSocketTransport(ConnectionPoolConfig config) {
         if (config == null) {
             throw new IllegalArgumentException("config must not be null");
         }
         this.poolConfig = config;
     }
 
-    public PoolConfig getPoolConfig() {
+    public ConnectionPoolConfig getPoolConfig() {
         return poolConfig;
     }
 
@@ -126,7 +126,7 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
      *
      * @return 不可变统计快照
      */
-    public PoolStats getPoolStats() {
+    public ConnectionPoolStats getPoolStats() {
         int idle = 0;
         int inUse = 0;
         for (RoutePool route : pools.values()) {
@@ -140,7 +140,7 @@ public final class PooledSocketTransport implements HttpTransport, Closeable {
         }
         int totalOpen = allConnections.size();
         int active = totalOpen - idle;
-        return new PoolStats(createdCount.get(), reusedCount.get(), closedCount.get(), evictedCount.get(),
+        return new ConnectionPoolStats(createdCount.get(), reusedCount.get(), closedCount.get(), evictedCount.get(),
                 idle, Math.max(0, active), totalOpen);
     }
 

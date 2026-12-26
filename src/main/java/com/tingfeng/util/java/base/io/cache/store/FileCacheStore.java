@@ -1,7 +1,7 @@
 package com.tingfeng.util.java.base.io.cache.store;
 
-import com.tingfeng.util.java.base.LogUtils;
-import com.tingfeng.util.java.base.io.cache.CacheStorageException;
+import com.tingfeng.util.java.base.support.log.LogUtils;
+import com.tingfeng.util.java.base.io.cache.exception.CacheStorageException;
 
 import java.io.IOException;
 import java.io.InputStream;

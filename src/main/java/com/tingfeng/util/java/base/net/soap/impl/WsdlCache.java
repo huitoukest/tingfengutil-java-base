@@ -2,7 +2,7 @@ package com.tingfeng.util.java.base.net.soap.impl;
 
 import com.tingfeng.util.java.base.net.HttpClient;
 import com.tingfeng.util.java.base.net.soap.SoapException;
-import com.tingfeng.util.java.base.net.soap.inter.WsdlParser;
+import com.tingfeng.util.java.base.net.soap.spi.WsdlParser;
 import com.tingfeng.util.java.base.net.soap.wsdl.WsdlDefinition;
 
 import java.util.Map;

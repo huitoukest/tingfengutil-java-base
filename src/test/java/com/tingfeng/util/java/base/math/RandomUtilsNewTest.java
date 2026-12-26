@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.math;
 
-import com.BaseTest;
+import com.tingfeng.util.java.base.support.test.BaseTest;
 import org.junit.Assert;
 import org.junit.Test;
 

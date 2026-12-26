@@ -7,8 +7,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.function.*;
 
-import com.tingfeng.util.java.base.lang.exception.FileNotFoundException;
-import com.tingfeng.util.java.base.lang.exception.IOException;
+import com.tingfeng.util.java.base.support.exception.FileNotFoundException;
+import com.tingfeng.util.java.base.support.exception.IOException;
 
 /**
  * 文件重命名操作实现。

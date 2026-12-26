@@ -1,13 +1,13 @@
 package com.tingfeng.util.java.base.bean;
 
-import com.tingfeng.util.java.base.bean.base.CommonType;
+import com.tingfeng.util.java.base.bean.CommonType;
 import com.tingfeng.util.java.base.bean.copier.BeanCopier;
 import com.tingfeng.util.java.base.bean.copier.BeanDesc;
 import com.tingfeng.util.java.base.bean.copier.CopyOptions;
 import com.tingfeng.util.java.base.bean.copier.MapValueProvider;
 import com.tingfeng.util.java.base.bean.copier.PropertyResult;
 import com.tingfeng.util.java.base.bean.copier.ValueProvider;
-import com.tingfeng.util.java.base.lang.exception.BaseException;
+import com.tingfeng.util.java.base.support.exception.BaseException;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;

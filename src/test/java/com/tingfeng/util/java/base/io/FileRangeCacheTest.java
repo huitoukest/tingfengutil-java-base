@@ -236,7 +236,7 @@ public class FileRangeCacheTest {
                     for (int i = 0; i < rounds; i++) {
                         try {
                             cache.write(0, data);
-                        } catch (com.tingfeng.util.java.base.lang.exception.IOException e) {
+                        } catch (com.tingfeng.util.java.base.support.exception.IOException e) {
                             // 并发写同一块竞争失败允许降级（设计内路径），数据完整性由最终断言保证
                         }
                     }

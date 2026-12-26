@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.concurrent;
 
-import com.tingfeng.util.java.base.concurrent.base.NamedThreadFactory;
+import com.tingfeng.util.java.base.concurrent.NamedThreadFactory;
 
 import java.util.concurrent.ThreadFactory;
 

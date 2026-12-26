@@ -12,8 +12,8 @@
 
 ## ⚠️ 注意事项 / 已知陷阱
 
-- 🔴 **`lang/ex/` 目录已不存在（2026-08 确认）** — 勿再引用；`lang/exception/` 为现行异常包
-- 🔴 **TestTimeoutException 位于 `lang/exception/test/`** — 现行异常包的 test 子包中，可直接引用
+- 🔴 **异常包已迁移到 `support/exception/`** — 原 `lang/exception` 已不存在；通用异常继承 `support.exception.BaseException`
+- 🔴 **TestTimeoutException 位于 `support/test/`** — 与 `TestUtils`、`TimedResult` 等同包（对外公开）
 - 🔴 **Constants.java 接口常量** — 遗留代码，不要新增接口常量。新常量使用 `final class + private 构造器`
 - 🔴 **部分接口保留 I 前缀/后缀** — 如 IEnum, ConvertI。新接口统一不要 `I`
 - 🔴 **部分文件使用 Tab 缩进** — 新旧文件混用。修改时统一改为 4 空格
@@ -38,12 +38,14 @@
 | 文件 | 用途 |
 |------|------|
 | `pom.xml` | 项目构建配置 |
-| `src/main/java/com/tingfeng/util/java/base/LogUtils.java` | 统一日志入口 |
-| `src/main/java/com/tingfeng/util/java/base/lang/StringUtils.java` | 核心字符串工具 |
-| `src/main/java/com/tingfeng/util/java/base/lang/exception/BaseException.java` | 异常基类 |
+| `src/main/java/com/tingfeng/util/java/base/support/log/LogUtils.java` | 统一日志入口（零项目依赖） |
+| `src/main/java/com/tingfeng/util/java/base/support/exception/BaseException.java` | 异常基类 |
+| `src/main/java/com/tingfeng/util/java/base/support/test/TestUtils.java` | 测试支持工具（对外公开） |
+| `src/main/java/com/tingfeng/util/java/base/lang/StringUtils.java` | 核心字符串工具（门面） |
+| `src/main/java/com/tingfeng/util/java/base/array/ArrayUtils.java` | 数组工具（门面 + 包私有 Array*Ops） |
+| `src/main/java/com/tingfeng/util/java/base/io/IOUtils.java` | IO 统一门面（包私有 Stream*Ops） |
 | `src/main/java/com/tingfeng/util/java/base/common/constant/Constants.java` | 全局常量 |
 | `src/main/java/com/tingfeng/util/java/base/bean/converter/Converter.java` | 类型转换器接口 |
-| `src/main/java/com/tingfeng/util/java/base/common/ReadMe.java` | 开发约定文档 |
 | `CLAUDE.md` | AI 协作规范 |
 
 ## 环境要求

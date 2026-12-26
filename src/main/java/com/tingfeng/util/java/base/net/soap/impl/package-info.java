@@ -14,7 +14,7 @@
  *       {@code DefaultSoapMimeCodec}，以及内部 DTO {@code MimeEncodeRequest} /
  *       {@code MimeEncodeResult} / {@code MimeDecodeResult}。</li>
  *   <li>例外：{@code SoapMimeCodec} 是冻结的内部跨泳道 SPI（核心客户端与 JAXB/附件实现之间的契约），
- *       {@code SoapPayloadCodec} / {@code WsdlParser} 的公开 SPI 位于 {@code net.soap.inter}。</li>
+ *       {@code SoapPayloadCodec} / {@code WsdlParser} 的公开 SPI 位于 {@code net.soap.spi}。</li>
  * </ul>
  *
  * <p>线程安全约定：XML 工厂按线程缓存，reader/writer 每次调用独立创建；解析器与编解码器不共享可变

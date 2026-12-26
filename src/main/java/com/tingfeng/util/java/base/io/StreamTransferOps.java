@@ -17,11 +17,11 @@ import java.util.function.Consumer;
  * - 管道连接：pipe 系列（InputStream → OutputStream / Reader → Writer）
  * - 多流合并：joinStreams（多个输入流依次写入单一输出流）
  *
- * 本类为 IOUtils 拆分产物，IOUtils 门面委托本类方法，公开行为与拆分前完全一致。
+ * 包级私有实现，不对外暴露；由 {@link IOUtils} 统一门面委托调用。
  *
  * @author huitoukest
  */
-public final class StreamTransferOps {
+final class StreamTransferOps {
 
     private StreamTransferOps() {
     }
@@ -85,7 +85,7 @@ public final class StreamTransferOps {
      * @param closeStream 是否关闭流
      * @param readSizeCallBack 读取进度回调，参数为已读取字节数（可为 null）
      * @return 实际拷贝的字节数
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果读写失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果读写失败
      */
     private static long copyInternal(OutputStream output, InputStream input, int bufferSize,
                                      boolean closeStream, Consumer<Long> readSizeCallBack) {
@@ -105,7 +105,7 @@ public final class StreamTransferOps {
             }
             output.flush();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         } finally {
             if (closeStream) {
                 StreamOps.closeQuietly(input);
@@ -122,7 +122,7 @@ public final class StreamTransferOps {
      * @param output 输出流
      * @param input 输入流
      * @return 实际拷贝的字节数
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果读写失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果读写失败
      */
     public static long copyCount(OutputStream output, InputStream input) {
         return copyInternal(output, input, StreamOps.BUFFER_SIZE, true, null);
@@ -138,7 +138,7 @@ public final class StreamTransferOps {
      * @param closeStream 是否关闭流
      * @param readSizeCallBack 读取进度回调，参数为已读取字节数（可为 null）
      * @return 实际拷贝的字节数
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果读写失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果读写失败
      */
     public static long copyCount(OutputStream output, InputStream input, int bufferSize,
                                  boolean closeStream, Consumer<Long> readSizeCallBack) {
@@ -155,7 +155,7 @@ public final class StreamTransferOps {
      * @param writer 输出
      * @param reader 输入
      * @return 拷贝的字符数
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果读写失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果读写失败
      */
     public static long copy(Writer writer, Reader reader) {
         if (writer == null || reader == null) {
@@ -171,7 +171,7 @@ public final class StreamTransferOps {
             }
             writer.flush();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
         return total;
     }
@@ -185,7 +185,7 @@ public final class StreamTransferOps {
      * @param reader 输入
      * @param charset 字符编码
      * @return 拷贝的字符数
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果读写失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果读写失败
      */
     public static long copy(OutputStream output, Reader reader, Charset charset) {
         if (output == null || reader == null) {
@@ -202,7 +202,7 @@ public final class StreamTransferOps {
             }
             writer.flush();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
         return total;
     }
@@ -216,7 +216,7 @@ public final class StreamTransferOps {
      * @param input 输入流
      * @param charset 字符编码
      * @return 拷贝的字符数
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果读写失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果读写失败
      */
     public static long copy(Writer writer, InputStream input, Charset charset) {
         if (writer == null || input == null) {
@@ -233,7 +233,7 @@ public final class StreamTransferOps {
             }
             writer.flush();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
         return total;
     }
@@ -290,7 +290,7 @@ public final class StreamTransferOps {
             }
             writer.flush();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 

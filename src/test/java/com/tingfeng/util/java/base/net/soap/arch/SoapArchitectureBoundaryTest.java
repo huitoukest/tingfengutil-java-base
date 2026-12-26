@@ -69,8 +69,8 @@ public class SoapArchitectureBoundaryTest {
             "com.tingfeng.util.java.base.net.soap.annotation.SoapResult",
             "com.tingfeng.util.java.base.net.soap.annotation.SoapBinding",
             "com.tingfeng.util.java.base.net.soap.annotation.SoapFault",
-            "com.tingfeng.util.java.base.net.soap.inter.SoapPayloadCodec",
-            "com.tingfeng.util.java.base.net.soap.inter.WsdlParser"
+            "com.tingfeng.util.java.base.net.soap.spi.SoapPayloadCodec",
+            "com.tingfeng.util.java.base.net.soap.spi.WsdlParser"
     };
 
     @Test

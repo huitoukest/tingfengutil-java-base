@@ -1,0 +1,27 @@
+# 大包逐个优化计划（结构 + 性能）
+
+> 规则见 [`architecture-rules.md`](architecture-rules.md)。每个大包一个任务，按依赖从底向上（`从前到后`）推进；
+> 每个任务完成必须满足 DoD 并跑 `JAVA_HOME=D:\soft\jdk8 mvn -q clean test`。
+
+| 序号 | 任务包 | 范围 | 状态 | 备注 |
+|---:|---|---|---|---|
+| 1 | `support` | log / exception / test / stopwatch | ✅ 已完成 | TestUtils→门面+3 个包私有 Ops（TestOpsSupport/ConcurrentTestOps/ConcurrencyDiagnosticOps/TimeoutTestOps）；补齐 withResults/withBarrier 超时异常；LogUtils 新增 isWarnEnabled/isErrorEnabled，级别关闭时跳过 String.format 与参数 toString；新增 LogUtilsTest |
+| 2 | `lang` | lang、base、function、reflect、runtime | 待办 | EnumUtils 等大工具拆分与热点审查 |
+| 3 | `array` | ArrayUtils + Array*Ops | 待办 | 已拆门面+5 Ops，待性能审查 |
+| 4 | `collection` | collection、base、tree | 待办 | CollectionUtils 拆分与热点 |
+| 5 | `math` | math、fraction | 待办 | RandomUtils/BigDecimalUtils 等 |
+| 6 | `datetime` | DateUtils / LocalDateUtils / DateFormat | 待办 | SimpleDateFormat 池与解析热点 |
+| 7 | `text` | text、regex、html、template、token | 待办 | 正则缓存/模板/HTML 扫描 |
+| 8 | `crypto` | crypto、digest、AlgorithmType、EncryptionUtils | 待办 | 摘要池与加解密热点 |
+| 9 | `concurrent` | concurrent | 待办 | 线程池/限频/ThreadLocal |
+| 10 | `pool` | pool | 待办 | ConcurrentPool 并发热路径 |
+| 11 | `cache` | cache | 待办 | SimpleCacheHelper/条目模型 |
+| 12 | `bean` | bean、converter、copier | 待办 | BeanCopier/转换器注册表 |
+| 13 | `io` | io、cache、cache.store、cache.exception | 待办 | 旧缓存流收口 + IOUtils 性能 |
+| 14 | `file` | file、strategy、csv | 待办 | FileCopyOps/CSV |
+| 15 | `retry` | retry、strategies | 待办 | 退避/等待策略 |
+| 16 | `version` | version | 待办 | 版本解析 |
+| 17 | `net` | net 核心、transport、transport.pool、body、cookie、sse | 待办 | HTTP 栈与连接池 |
+| 18 | `net.soap` | soap、spi、impl、wsdl、annotation | 待办 | impl 收紧 + 协议性能 |
+| 19 | `gis` | gis、op | 待办 | 算子与坐标转换 |
+| 20 | `validate` + `common.constant` | ValidateUtils、全局常量 | 待办 | 收尾小包 |

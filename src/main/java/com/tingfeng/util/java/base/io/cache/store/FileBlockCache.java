@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.io.cache.store;
 
-import com.tingfeng.util.java.base.LogUtils;
+import com.tingfeng.util.java.base.support.log.LogUtils;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;

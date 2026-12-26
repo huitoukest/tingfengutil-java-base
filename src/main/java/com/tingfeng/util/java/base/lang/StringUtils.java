@@ -2,7 +2,6 @@ package com.tingfeng.util.java.base.lang;
 
 import com.tingfeng.util.java.base.lang.base.TrieNode;
 import com.tingfeng.util.java.base.lang.base.Tuple2;
-import com.tingfeng.util.java.base.lang.inter.returnfunction.FunctionROne;
 
 import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
@@ -10,6 +9,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * 字符串工具类（存量兼容门面）
@@ -61,8 +61,8 @@ public class StringUtils {
         return StringConvertOps.toLowerFirstChar(srcString);
     }
 
-    /** 基础类型数据转换，同 {@link StringParseOps#getValue(String, Object, Object, FunctionROne)} */
-    public static <T> T getValue(String value, T emptyValue, T defaultValue, FunctionROne<T, String> convert) {
+    /** 基础类型数据转换，同 {@link StringParseOps#getValue(String, Object, Object, Function)} */
+    public static <T> T getValue(String value, T emptyValue, T defaultValue, Function<String, T> convert) {
         return StringParseOps.getValue(value, emptyValue, defaultValue, convert);
     }
 
@@ -462,9 +462,9 @@ public class StringUtils {
         return StringConvertOps.replaceBracketStr(str);
     }
 
-    /** 一个高效的支持多线程的字符串append工具，同 {@link StringAppendOps#doAppend(FunctionROne)} */
-    public static String doAppend(FunctionROne<String, StringBuilder> functionROne) {
-        return StringAppendOps.doAppend(functionROne);
+    /** 一个高效的支持多线程的字符串append工具，同 {@link StringAppendOps#doAppend(Function)} */
+    public static String doAppend(Function<StringBuilder, String> function) {
+        return StringAppendOps.doAppend(function);
     }
 
     /** 将objects中的对象按照顺序依次append到StringBuilder中并且返回，同 {@link StringAppendOps#appendValue(boolean, boolean, Object[])} */

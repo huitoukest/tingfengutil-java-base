@@ -4,14 +4,14 @@ import java.io.*;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 
-import com.tingfeng.util.java.base.LogUtils;
+import com.tingfeng.util.java.base.support.log.LogUtils;
 import com.tingfeng.util.java.base.file.strategy.FileCopyStrategy;
 import com.tingfeng.util.java.base.file.strategy.ProgressCallback;
 import com.tingfeng.util.java.base.file.strategy.ChannelCopyStrategy;
-import com.tingfeng.util.java.base.lang.exception.BaseException;
-import com.tingfeng.util.java.base.lang.exception.StreamCloseException;
-import com.tingfeng.util.java.base.lang.inter.PercentActionCallBackI;
-import com.tingfeng.util.java.base.lang.inter.RateCallBackI;
+import com.tingfeng.util.java.base.support.exception.BaseException;
+import com.tingfeng.util.java.base.support.exception.StreamCloseException;
+import com.tingfeng.util.java.base.file.strategy.PercentActionCallback;
+import com.tingfeng.util.java.base.file.strategy.RateCallback;
 
 /**
  * 文件拷贝操作实现。
@@ -37,7 +37,7 @@ class FileCopyOps {
 	 * @param destPath 目标路径
 	 * @param fileCopyActionCallBack 当fileCopyActionCallBack为null的时候,将不会更新进度;
 	 */
-	static void copyFile(String srcPath, String destPath, RateCallBackI fileCopyActionCallBack) {
+	static void copyFile(String srcPath, String destPath, RateCallback fileCopyActionCallBack) {
 		copyFileByFileChannel(new File(srcPath), new File(destPath), fileCopyActionCallBack);
 	}
 
@@ -48,7 +48,7 @@ class FileCopyOps {
 	 * @param target 目标路径
 	 * @param fileCopyActionCallBack 当fileCopyActionCallBack为null的时候,将不会更新进度;
 	 */
-	static void copyFileByFileChannel(File source, File target, RateCallBackI fileCopyActionCallBack) {
+	static void copyFileByFileChannel(File source, File target, RateCallback fileCopyActionCallBack) {
 		FileChannel in = null;
 		FileChannel out = null;
 		FileInputStream inStream = null;
@@ -113,7 +113,7 @@ class FileCopyOps {
 	 * @param target 目标路径
 	 * @param fileCopyActionCallBack 当fileCopyActionCallBack为null的时候,将不会更新进度;
 	 */
-	static void copyFileByFileChannel(String source, String target, RateCallBackI fileCopyActionCallBack) {
+	static void copyFileByFileChannel(String source, String target, RateCallback fileCopyActionCallBack) {
 		copyFileByFileChannel(new File(source), new File(target), fileCopyActionCallBack);
 	}
 
@@ -345,7 +345,7 @@ class FileCopyOps {
 		try {
 			copyFile(new FileInputStream(file), destPath, destFileName);
 		} catch (FileNotFoundException e) {
-			throw new com.tingfeng.util.java.base.lang.exception.FileNotFoundException(e);
+			throw new com.tingfeng.util.java.base.support.exception.FileNotFoundException(e);
 		}
 	}
 
@@ -366,7 +366,7 @@ class FileCopyOps {
 			}
 			System.gc();
 		} catch (IOException e) {
-			throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+			throw new com.tingfeng.util.java.base.support.exception.IOException(e);
 		} finally {
 			try {
 				if (fs != null) {
@@ -387,9 +387,9 @@ class FileCopyOps {
 	 * 用指定的写出文件流来写出文件;
 	 * @param file 目标文件
 	 * @param os 输出流
-	 * @param callBack callBack 回调 PercentActionCallBackI ，在文件操作完成之后回调成功或者失败的操作,以及上传文件过程中的百分比回调
+	 * @param callBack callBack 回调 PercentActionCallback ，在文件操作完成之后回调成功或者失败的操作,以及上传文件过程中的百分比回调
 	 */
-	static void writeFile(File file, OutputStream os, PercentActionCallBackI<File> callBack) {
+	static void writeFile(File file, OutputStream os, PercentActionCallback<File> callBack) {
 		FileInputStream fStream = null;
 		try {
 			/* 取得文件的FileInputStream */

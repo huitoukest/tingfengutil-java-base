@@ -5,8 +5,8 @@ import java.io.OutputStream;
 
 import com.tingfeng.util.java.base.lang.Base64Utils;
 import com.tingfeng.util.java.base.lang.StringUtils;
-import com.tingfeng.util.java.base.lang.exception.BaseException;
-import com.tingfeng.util.java.base.lang.exception.StreamCloseException;
+import com.tingfeng.util.java.base.support.exception.BaseException;
+import com.tingfeng.util.java.base.support.exception.StreamCloseException;
 
 /**
  * Base64 图片编解码操作实现。
@@ -60,7 +60,7 @@ class FileCodecOps {
 			out.write(content);
 			out.flush();
 		} catch (IOException e) {
-			throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+			throw new com.tingfeng.util.java.base.support.exception.IOException(e);
 		} finally {
 			if (out != null) {
 				try {

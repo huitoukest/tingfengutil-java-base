@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.net.soap;
 
-import com.tingfeng.util.java.base.lang.exception.BaseException;
+import com.tingfeng.util.java.base.support.exception.BaseException;
 
 /**
  * SOAP 层异常统一基类（非受检，继承 {@link BaseException}），涵盖协议校验、信封/MIME 编解码、

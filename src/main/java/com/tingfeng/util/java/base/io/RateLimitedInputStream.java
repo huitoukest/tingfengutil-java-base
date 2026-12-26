@@ -76,7 +76,7 @@ public class RateLimitedInputStream extends InputStream {
         try {
             return source.read();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 
@@ -104,7 +104,7 @@ public class RateLimitedInputStream extends InputStream {
         try {
             return source.read(b, off, len);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 
@@ -124,7 +124,7 @@ public class RateLimitedInputStream extends InputStream {
         try {
             actual = source.skip(n);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
         limiter.acquire(actual);
         return actual;
@@ -143,7 +143,7 @@ public class RateLimitedInputStream extends InputStream {
         try {
             return source.available();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 

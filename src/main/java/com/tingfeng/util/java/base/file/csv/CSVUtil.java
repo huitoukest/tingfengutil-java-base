@@ -4,9 +4,7 @@ import com.tingfeng.util.java.base.bean.BeanUtils;
 import com.tingfeng.util.java.base.bean.converter.ConverterRegistry;
 import com.tingfeng.util.java.base.bean.copier.BeanCopier;
 import com.tingfeng.util.java.base.bean.copier.MapValueProvider;
-import com.tingfeng.util.java.base.lang.exception.BaseException;
-import com.tingfeng.util.java.base.lang.base.ConvertI;
-import com.tingfeng.util.java.base.lang.inter.voidfunction.FunctionVOne;
+import com.tingfeng.util.java.base.support.exception.BaseException;
 import com.tingfeng.util.java.base.lang.ObjectUtils;
 import com.tingfeng.util.java.base.lang.StringUtils;
 
@@ -60,7 +58,7 @@ public class CSVUtil {
      * @param functionVOne 将读取到的数据消费
      * @param <T> 读取到的数据转后后的对应的java bean对象
      */
-    public static <T> void readCsv(Reader reader, ConvertI<String,T> converter, FunctionVOne<T> functionVOne){
+    public static <T> void readCsv(Reader reader, Function<String, T> converter, Consumer<T> functionVOne){
         try (BufferedReader br = new BufferedReader(reader)) {
             String line;
             while ((line = br.readLine()) != null) {

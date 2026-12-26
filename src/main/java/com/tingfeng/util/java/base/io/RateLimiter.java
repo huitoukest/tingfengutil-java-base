@@ -52,7 +52,7 @@ final class RateLimiter {
      * 令牌不足时按缺口计算等待毫秒数并单次 sleep（下限 1ms 防忙等）；
      * 等待被中断 → 恢复中断标志并抛项目 IOException
      * @param n 申请字节数（非负，由调用方保证）
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 等待被中断
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 等待被中断
      */
     void acquire(long n) {
         refill();
@@ -66,7 +66,7 @@ final class RateLimiter {
                 Thread.sleep(waitMillis);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt(); // 恢复中断标志
-                throw new com.tingfeng.util.java.base.lang.exception.IOException(
+                throw new com.tingfeng.util.java.base.support.exception.IOException(
                     "Interrupted while rate limiting", e);
             }
         }

@@ -10,9 +10,8 @@ import java.io.FileFilter;
 
 import com.tingfeng.util.java.base.file.strategy.FileCopyStrategy;
 import com.tingfeng.util.java.base.file.strategy.ProgressCallback;
-import com.tingfeng.util.java.base.lang.base.Base64ConvertToStringI;
-import com.tingfeng.util.java.base.lang.inter.PercentActionCallBackI;
-import com.tingfeng.util.java.base.lang.inter.RateCallBackI;
+import com.tingfeng.util.java.base.file.strategy.PercentActionCallback;
+import com.tingfeng.util.java.base.file.strategy.RateCallback;
 import com.tingfeng.util.java.base.io.IOUtils;
 import com.tingfeng.util.java.base.lang.StringUtils;
 
@@ -28,7 +27,7 @@ public class FileUtils {
 	/**
 	 * 默认的文件缓存字节数量
 	 */
-	public static final int BUFFER_SIZE = 4096;
+	public static final int BUFFER_SIZE = FileCopyStrategy.DEFAULT_BUFFER_SIZE;
 	/**
 	 * 直接删除一个文件/文件夹,成功返回true,失败返回false
 	 * 
@@ -267,12 +266,12 @@ public class FileUtils {
 	/**
 	 * 将一个文件的内容读取出来,并转换成为字符串的方式来返回相应的内容
 	 * @param file
-	 * @param base64ConvertToStringI
+	 * @param base64ConvertToString 将字节数组与起始偏移转换为字符串的函数
 	 * @return 文件对应的base64字符串
 	 * @see FileRWOps
 	 */
-	public static String transFileToString(File file, Base64ConvertToStringI base64ConvertToStringI){
-		return FileRWOps.transFileToString(file, base64ConvertToStringI);
+	public static String transFileToString(File file, BiFunction<byte[], Integer, String> base64ConvertToString){
+		return FileRWOps.transFileToString(file, base64ConvertToString);
 	}
 
 
@@ -282,10 +281,10 @@ public class FileUtils {
 	 * 用指定的写出文件流来写出文件;
 	 * @param file 目标文件
 	 * @param os 输出流
-	 * @param callBack callBack 回调 PercentActionCallBackI ，在文件操作完成之后回调成功或者失败的操作,以及上传文件过程中的百分比回调
+	 * @param callBack callBack 回调 PercentActionCallback ，在文件操作完成之后回调成功或者失败的操作,以及上传文件过程中的百分比回调
 	 * @see FileCopyOps
 	 */
-	public static void writeFile(File file, OutputStream os, PercentActionCallBackI<File> callBack){
+	public static void writeFile(File file, OutputStream os, PercentActionCallback<File> callBack){
 		FileCopyOps.writeFile(file, os, callBack);
 	}
 
@@ -318,7 +317,7 @@ public class FileUtils {
 	 * @param fileCopyActionCallBack 当fileCopyActionCallBack为null的时候,将不会更新进度;
 	 * @see FileCopyOps
 	 */
-	public static void copyFile(String srcPath,String destPath, RateCallBackI fileCopyActionCallBack){
+	public static void copyFile(String srcPath,String destPath, RateCallback fileCopyActionCallBack){
 		FileCopyOps.copyFile(srcPath, destPath, fileCopyActionCallBack);
 	}
 
@@ -330,7 +329,7 @@ public class FileUtils {
 	 * @param fileCopyActionCallBack 当fileCopyActionCallBack为null的时候,将不会更新进度;
 	 * @see FileCopyOps
 	 */
-	public static void copyFileByFileChannel(File source, File target, RateCallBackI fileCopyActionCallBack) {
+	public static void copyFileByFileChannel(File source, File target, RateCallback fileCopyActionCallBack) {
 		FileCopyOps.copyFileByFileChannel(source, target, fileCopyActionCallBack);
 	}
 
@@ -342,7 +341,7 @@ public class FileUtils {
 	 * @param fileCopyActionCallBack 当fileCopyActionCallBack为null的时候,将不会更新进度;
 	 * @see FileCopyOps
 	 */
-	public static void copyFileByFileChannel(String source, String target, RateCallBackI fileCopyActionCallBack){
+	public static void copyFileByFileChannel(String source, String target, RateCallback fileCopyActionCallBack){
 		FileCopyOps.copyFileByFileChannel(source, target, fileCopyActionCallBack);
 	}
 
@@ -834,7 +833,7 @@ public class FileUtils {
 	 * @param prefix 文件前缀，null 时使用 "temp"
 	 * @param suffix 文件后缀，null 时使用 ".tmp"
 	 * @return 创建的临时文件
-	 * @throws com.tingfeng.util.java.base.lang.exception.BaseException 创建失败时抛出
+	 * @throws com.tingfeng.util.java.base.support.exception.BaseException 创建失败时抛出
 	 * @see TempFileManager
 	 */
 	public static File createTempFile(String prefix, String suffix) {
@@ -849,7 +848,7 @@ public class FileUtils {
 	 *
 	 * @param prefix 目录前缀，null 时使用 "temp"
 	 * @return 创建的临时目录
-	 * @throws com.tingfeng.util.java.base.lang.exception.BaseException 创建失败时抛出
+	 * @throws com.tingfeng.util.java.base.support.exception.BaseException 创建失败时抛出
 	 * @see TempFileManager
 	 */
 	public static File createTempDirectory(String prefix) {

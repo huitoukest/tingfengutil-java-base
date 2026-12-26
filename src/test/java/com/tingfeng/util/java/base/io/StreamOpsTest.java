@@ -295,7 +295,7 @@ public class StreamOpsTest {
         try {
             StreamOps.skipFully(StreamOps.toInputStream("abc"), 10);
             Assert.fail("expected IOException");
-        } catch (com.tingfeng.util.java.base.lang.exception.IOException expected) {
+        } catch (com.tingfeng.util.java.base.support.exception.IOException expected) {
         }
     }
 
@@ -322,7 +322,7 @@ public class StreamOpsTest {
         try {
             StreamOps.skipFully(new ZeroSkipInputStream("abc".getBytes(StandardCharsets.UTF_8)), 10);
             Assert.fail("expected IOException");
-        } catch (com.tingfeng.util.java.base.lang.exception.IOException expected) {
+        } catch (com.tingfeng.util.java.base.support.exception.IOException expected) {
         }
     }
 
@@ -381,7 +381,7 @@ public class StreamOpsTest {
     @Test
     public void testLineIterator() {
         List<String> result = new ArrayList<>();
-        try (StreamOps.LineIterator it = StreamOps.lineIterator(StreamOps.toInputStream("a\nb\nc"), StandardCharsets.UTF_8)) {
+        try (LineIterator it = StreamOps.lineIterator(StreamOps.toInputStream("a\nb\nc"), StandardCharsets.UTF_8)) {
             while (it.hasNext()) {
                 result.add(it.next());
             }
@@ -394,7 +394,7 @@ public class StreamOpsTest {
     @Test
     public void testLineIteratorClose() {
         TrackingInputStream is = new TrackingInputStream("line1\nline2".getBytes(StandardCharsets.UTF_8));
-        StreamOps.LineIterator it = StreamOps.lineIterator(is, StandardCharsets.UTF_8);
+        LineIterator it = StreamOps.lineIterator(is, StandardCharsets.UTF_8);
         Assert.assertTrue(it.hasNext());
         Assert.assertEquals("line1", it.next());
         it.close();
@@ -403,7 +403,7 @@ public class StreamOpsTest {
 
     @Test
     public void testLineIteratorNoSuchElement() {
-        StreamOps.LineIterator it = StreamOps.lineIterator(StreamOps.toInputStream("only"), StandardCharsets.UTF_8);
+        LineIterator it = StreamOps.lineIterator(StreamOps.toInputStream("only"), StandardCharsets.UTF_8);
         Assert.assertTrue(it.hasNext());
         Assert.assertEquals("only", it.next());
         Assert.assertFalse(it.hasNext());
@@ -438,7 +438,7 @@ public class StreamOpsTest {
         try {
             StreamOps.readFully(new ByteArrayInputStream(data), buffer);
             Assert.fail("expected IOException");
-        } catch (com.tingfeng.util.java.base.lang.exception.IOException expected) {
+        } catch (com.tingfeng.util.java.base.support.exception.IOException expected) {
             Assert.assertTrue("message should contain actual read bytes",
                 expected.getMessage().contains("50"));
         }
@@ -493,7 +493,7 @@ public class StreamOpsTest {
     public void testLineIteratorFromReader() {
         TrackingReader reader = new TrackingReader("a\nb\nc");
         List<String> result = new ArrayList<>();
-        try (StreamOps.LineIterator it = StreamOps.lineIterator(reader)) {
+        try (LineIterator it = StreamOps.lineIterator(reader)) {
             while (it.hasNext()) {
                 result.add(it.next());
             }

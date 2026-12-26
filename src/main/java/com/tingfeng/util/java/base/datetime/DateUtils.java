@@ -2,8 +2,6 @@ package com.tingfeng.util.java.base.datetime;
 
 import com.tingfeng.util.java.base.pool.Pool;
 import com.tingfeng.util.java.base.pool.Pools;
-import com.tingfeng.util.java.base.text.RegExpUtils;
-import com.tingfeng.util.java.base.lang.StringUtils;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.Instant;
@@ -21,6 +19,44 @@ import java.util.stream.Collectors;
  * 
  */
 public class DateUtils implements DateFormat{
+
+	/**
+	 * 判断字符串为 null 或去空白后为空（包内日期解析复用，避免 datetime 反向依赖 lang/text）。
+	 */
+	static boolean isEmptyText(String value) {
+		return value == null || value.trim().isEmpty();
+	}
+
+	/**
+	 * 判断字符串是否为十进制整数文本（与校验工具语义一致，包内复用）。
+	 */
+	static boolean isIntegerText(String src) {
+		if (src == null) {
+			return false;
+		}
+		int len = src.length();
+		if (len == 0) {
+			return false;
+		}
+		int i = 0;
+		char c = src.charAt(0);
+		if (c == '+' || c == '-') {
+			i++;
+			if (i == len) {
+				return false;
+			}
+		}
+		if (src.charAt(i) == '0') {
+			return i + 1 == len;
+		}
+		for (; i < len; i++) {
+			c = src.charAt(i);
+			if (c < '0' || c > '9') {
+				return false;
+			}
+		}
+		return true;
+	}
 
 	private static final Map<String,Pool<SimpleDateFormat>> DATE_FORMAT_MAP = new ConcurrentHashMap<>(25);
 	/**
@@ -535,15 +571,15 @@ public class DateUtils implements DateFormat{
 	 */
 	public static Date getDate(String value,boolean isAutoConvert) {
 		if(isAutoConvert) {
-			if(StringUtils.isEmpty(value)) {
+			if(isEmptyText(value)) {
 				return null;
 			}
 			value = value.replaceAll("[^\\d]","");
 			int length = value.length();
-			if(length == 10 && RegExpUtils.isIntegerNumber(value)){
+			if(length == 10 && isIntegerText(value)){
 				return new Date(1000 * Long.parseLong(value));
 			}
-			if(length == 13 && RegExpUtils.isIntegerNumber(value)){
+			if(length == 13 && isIntegerText(value)){
 				//默认识别为毫秒数量
 				return new Date(Long.parseLong(value));
 			}

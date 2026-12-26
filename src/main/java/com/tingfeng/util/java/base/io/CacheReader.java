@@ -18,7 +18,7 @@ public interface CacheReader {
      * 读取指定索引的缓存块
      * @param blockIndex 块索引（从 0 起）
      * @return 缓存块字节数据；不存在返回 null
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 缓存读取失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 缓存读取失败
      */
     byte[] read(long blockIndex);
 }

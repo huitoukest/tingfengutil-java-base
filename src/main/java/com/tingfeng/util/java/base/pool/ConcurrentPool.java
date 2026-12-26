@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.pool;
 
-import com.tingfeng.util.java.base.LogUtils;
+import com.tingfeng.util.java.base.support.log.LogUtils;
 
 import java.util.ArrayList;
 import java.util.Collections;

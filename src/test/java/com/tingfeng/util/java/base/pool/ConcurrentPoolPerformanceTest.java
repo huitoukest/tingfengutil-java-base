@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.pool;
 
-import com.tingfeng.util.java.base.common.utils.TestUtils;
+import com.tingfeng.util.java.base.support.test.TestUtils;
 import org.junit.Assert;
 import org.junit.Assume;
 import org.junit.Test;

@@ -138,7 +138,7 @@ public final class CacheCleaner {
         try {
             store.traverse(entries::add);
         } catch (RuntimeException e) {
-            com.tingfeng.util.java.base.LogUtils.warn("遍历缓存条目失败: " + e.getMessage());
+            com.tingfeng.util.java.base.support.log.LogUtils.warn("遍历缓存条目失败: " + e.getMessage());
         }
         return entries;
     }

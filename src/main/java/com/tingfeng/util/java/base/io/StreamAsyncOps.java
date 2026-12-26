@@ -36,11 +36,11 @@ import java.util.function.Supplier;
  * - 流式传输：transmitStream（支持流水线处理）
  * - 线程池适配：toExecutorService / shutdownIfSelfManaged
  *
- * 本类为 IOUtils 拆分产物，IOUtils 门面委托本类方法，公开行为与拆分前完全一致。
+ * 包级私有实现，不对外暴露；由 {@link IOUtils} 统一门面委托调用。
  *
  * @author huitoukest
  */
-public final class StreamAsyncOps {
+final class StreamAsyncOps {
 
     /**
      * 管道终止标记：生产者所有退出路径必须放入队列，消费者遇到即退出（P-INV-1）
@@ -97,7 +97,7 @@ public final class StreamAsyncOps {
                     }
                 }
             } catch (IOException e) {
-                error = new com.tingfeng.util.java.base.lang.exception.IOException(e);
+                error = new com.tingfeng.util.java.base.support.exception.IOException(e);
             } catch (RuntimeException e) {
                 error = e;
             } finally {
@@ -134,10 +134,10 @@ public final class StreamAsyncOps {
                 }
                 output.flush();
             } catch (IOException e) {
-                error = new com.tingfeng.util.java.base.lang.exception.IOException(e);
+                error = new com.tingfeng.util.java.base.support.exception.IOException(e);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                error = new com.tingfeng.util.java.base.lang.exception.IOException("Copy operation interrupted", e);
+                error = new com.tingfeng.util.java.base.support.exception.IOException("Copy operation interrupted", e);
             } catch (RuntimeException e) {
                 error = e;
             } finally {
@@ -267,7 +267,7 @@ public final class StreamAsyncOps {
                     }
                 }
             } catch (IOException e) {
-                error = new com.tingfeng.util.java.base.lang.exception.IOException(e);
+                error = new com.tingfeng.util.java.base.support.exception.IOException(e);
             } catch (RuntimeException e) {
                 error = e;
             } finally {
@@ -311,7 +311,7 @@ public final class StreamAsyncOps {
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                error = new com.tingfeng.util.java.base.lang.exception.IOException("Read operation interrupted", e);
+                error = new com.tingfeng.util.java.base.support.exception.IOException("Read operation interrupted", e);
             } catch (RuntimeException e) {
                 error = e;
             } finally {
@@ -383,7 +383,7 @@ public final class StreamAsyncOps {
                 }
                 output.flush();
             } catch (IOException e) {
-                throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+                throw new com.tingfeng.util.java.base.support.exception.IOException(e);
             }
             return total;
         }, es);

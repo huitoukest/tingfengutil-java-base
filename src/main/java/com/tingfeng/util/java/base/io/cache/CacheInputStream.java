@@ -1,5 +1,7 @@
 package com.tingfeng.util.java.base.io.cache;
 
+
+import com.tingfeng.util.java.base.io.cache.exception.CacheStreamException;
 import com.tingfeng.util.java.base.io.cache.store.CleanResult;
 
 import java.io.IOException;

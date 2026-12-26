@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.crypto;
 
-import com.tingfeng.util.java.base.common.constant.EncryptionAlgorithmType;
+import com.tingfeng.util.java.base.crypto.EncryptionAlgorithmType;
 
 /**
  * 加密策略接口。

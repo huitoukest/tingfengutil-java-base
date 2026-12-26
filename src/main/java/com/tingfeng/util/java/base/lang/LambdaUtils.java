@@ -1,7 +1,6 @@
 package com.tingfeng.util.java.base.lang;
 
-import com.tingfeng.util.java.base.bean.BeanUtils;
-import com.tingfeng.util.java.base.lang.inter.PropertyFunction;
+import com.tingfeng.util.java.base.lang.function.PropertyFunction;
 
 import java.lang.invoke.SerializedLambda;
 import java.lang.reflect.Method;

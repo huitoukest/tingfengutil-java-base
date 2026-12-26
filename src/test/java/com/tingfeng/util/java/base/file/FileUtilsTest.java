@@ -37,7 +37,7 @@ public class FileUtilsTest {
         }
     }
 
-    @Test(expected = com.tingfeng.util.java.base.lang.exception.FileNotFoundException.class)
+    @Test(expected = com.tingfeng.util.java.base.support.exception.FileNotFoundException.class)
     public void testReadFileToByteArrayNotFound() {
         FileUtils.readFileToByteArray(new File("non_existent_file.txt"));
     }

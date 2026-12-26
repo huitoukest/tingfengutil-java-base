@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.crypto;
 
-import com.tingfeng.util.java.base.common.constant.EncryptionAlgorithmType;
+import com.tingfeng.util.java.base.crypto.EncryptionAlgorithmType;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

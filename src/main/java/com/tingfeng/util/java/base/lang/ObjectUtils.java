@@ -1,11 +1,11 @@
 package com.tingfeng.util.java.base.lang;
 
-import com.tingfeng.util.java.base.common.constant.ObjectType;
-import com.tingfeng.util.java.base.lang.base.ConvertI;
+import com.tingfeng.util.java.base.lang.base.ObjectType;
 
 import java.io.UnsupportedEncodingException;
 import java.lang.reflect.Field;
 import java.util.concurrent.Callable;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -258,8 +258,8 @@ public class ObjectUtils {
         return ObjectTypeOps.getValue(defaultValue, values);
     }
 
-    /** 将source通过convert转换后返回，转换失败时返回默认值，同 {@link ObjectTypeOps#getValue(Object, Object, ConvertI)} */
-    public static <T, S> T getValue(T defaultValue, S source, ConvertI<S, T> convert) {
+    /** 将source通过convert转换后返回，转换失败时返回默认值，同 {@link ObjectTypeOps#getValue(Object, Object, Function)} */
+    public static <T, S> T getValue(T defaultValue, S source, Function<S, T> convert) {
         return ObjectTypeOps.getValue(defaultValue, source, convert);
     }
 

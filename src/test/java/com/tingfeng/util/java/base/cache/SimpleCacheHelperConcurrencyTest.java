@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.cache;
 
-import com.tingfeng.util.java.base.common.utils.TestUtils;
+import com.tingfeng.util.java.base.support.test.TestUtils;
 import org.junit.Assert;
 import org.junit.Test;
 

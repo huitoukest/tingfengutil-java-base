@@ -1,8 +1,8 @@
 package com.tingfeng.util.java.base.pool;
 
-import com.tingfeng.util.java.base.common.utils.TestUtils;
-import com.tingfeng.util.java.base.lang.base.TimedResult;
-import com.tingfeng.util.java.base.lang.exception.BaseException;
+import com.tingfeng.util.java.base.support.test.TestUtils;
+import com.tingfeng.util.java.base.support.test.TimedResult;
+import com.tingfeng.util.java.base.support.exception.BaseException;
 import org.junit.Assert;
 import org.junit.Test;
 

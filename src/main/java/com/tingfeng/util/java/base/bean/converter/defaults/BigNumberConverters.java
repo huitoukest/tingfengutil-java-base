@@ -4,9 +4,9 @@ import com.tingfeng.util.java.base.bean.converter.ConditionConverter;
 import com.tingfeng.util.java.base.bean.converter.ConverterConstants;
 import com.tingfeng.util.java.base.bean.converter.ConverterRegistry;
 import com.tingfeng.util.java.base.bean.converter.ConverterUtils;
-import com.tingfeng.util.java.base.common.constant.BigNumberConstants;
+import com.tingfeng.util.java.base.math.BigNumberConstants;
 import com.tingfeng.util.java.base.math.NumberUtils;
-import com.tingfeng.util.java.base.math.base.BigFraction;
+import com.tingfeng.util.java.base.math.fraction.BigFraction;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;

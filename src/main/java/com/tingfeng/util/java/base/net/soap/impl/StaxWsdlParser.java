@@ -5,7 +5,7 @@ import com.tingfeng.util.java.base.net.HttpException;
 import com.tingfeng.util.java.base.net.HttpResponse;
 import com.tingfeng.util.java.base.net.soap.SoapException;
 import com.tingfeng.util.java.base.net.soap.SoapVersion;
-import com.tingfeng.util.java.base.net.soap.inter.WsdlParser;
+import com.tingfeng.util.java.base.net.soap.spi.WsdlParser;
 import com.tingfeng.util.java.base.net.soap.wsdl.WsdlDefinition;
 import com.tingfeng.util.java.base.net.soap.wsdl.WsdlFaultInfo;
 import com.tingfeng.util.java.base.net.soap.wsdl.WsdlHeaderPart;

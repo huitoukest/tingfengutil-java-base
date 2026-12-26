@@ -75,7 +75,7 @@ public class RateLimitedOutputStream extends OutputStream {
         try {
             target.write(b);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 
@@ -102,7 +102,7 @@ public class RateLimitedOutputStream extends OutputStream {
         try {
             target.write(b, off, len);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 
@@ -116,7 +116,7 @@ public class RateLimitedOutputStream extends OutputStream {
         try {
             target.flush();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 
@@ -134,7 +134,7 @@ public class RateLimitedOutputStream extends OutputStream {
         try {
             target.flush();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         } finally {
             StreamOps.closeQuietly(target);
         }

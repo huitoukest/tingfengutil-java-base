@@ -1,7 +1,7 @@
 package com.tingfeng.util.java.base.lang;
 
 import com.tingfeng.util.java.base.common.constant.Constants;
-import com.tingfeng.util.java.base.common.utils.TestUtils;
+import com.tingfeng.util.java.base.support.test.TestUtils;
 import com.tingfeng.util.java.base.crypto.MessageDigestUtils;
 import com.tingfeng.util.java.base.math.RandomUtils;
 import org.junit.Assert;

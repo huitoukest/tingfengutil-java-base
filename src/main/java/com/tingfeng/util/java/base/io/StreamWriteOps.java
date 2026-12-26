@@ -19,11 +19,11 @@ import java.util.List;
  * 支持 InputStream/byte[]/String/List(String) 四种数据来源 × File/Path 两种目标，
  * 方法内部创建的输出流自动关闭（try-with-resources）。
  *
- * 本类为 IOUtils 拆分产物，IOUtils 门面委托本类方法，公开行为与拆分前完全一致。
+ * 包级私有实现，不对外暴露；由 {@link IOUtils} 统一门面委托调用。
  *
  * @author huitoukest
  */
-public final class StreamWriteOps {
+final class StreamWriteOps {
 
     private StreamWriteOps() {
     }
@@ -35,7 +35,7 @@ public final class StreamWriteOps {
      * 方法内部创建的输出流自动关闭（try-with-resources）
      * @param input 输入流
      * @param file 目标文件
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void writeToFile(InputStream input, File file) {
         if (input == null || file == null) {
@@ -44,7 +44,7 @@ public final class StreamWriteOps {
         try (OutputStream output = new BufferedOutputStream(new FileOutputStream(file))) {
             StreamTransferOps.copy(output, input);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(
+            throw new com.tingfeng.util.java.base.support.exception.IOException(
                 "Failed to write to file: " + file.getPath(), e);
         }
     }
@@ -57,7 +57,7 @@ public final class StreamWriteOps {
      * @param input 输入流
      * @param file 目标文件
      * @param append 是否追加
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void writeToFile(InputStream input, File file, boolean append) {
         if (input == null || file == null) {
@@ -66,7 +66,7 @@ public final class StreamWriteOps {
         try (OutputStream output = new BufferedOutputStream(new FileOutputStream(file, append))) {
             StreamTransferOps.copy(output, input);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(
+            throw new com.tingfeng.util.java.base.support.exception.IOException(
                 "Failed to write to file: " + file.getPath(), e);
         }
     }
@@ -76,7 +76,7 @@ public final class StreamWriteOps {
      * 方法内部创建的输出流自动关闭（try-with-resources）
      * @param input 输入流
      * @param path 目标路径
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void writeToFile(InputStream input, Path path) {
         if (input == null || path == null) {
@@ -85,7 +85,7 @@ public final class StreamWriteOps {
         try (OutputStream output = new BufferedOutputStream(Files.newOutputStream(path))) {
             StreamTransferOps.copy(output, input);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("Failed to write to path: " + path, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("Failed to write to path: " + path, e);
         }
     }
 
@@ -97,7 +97,7 @@ public final class StreamWriteOps {
      * @param input 输入流
      * @param path 目标路径
      * @param append 是否追加
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void writeToFile(InputStream input, Path path, boolean append) {
         if (input == null || path == null) {
@@ -111,7 +111,7 @@ public final class StreamWriteOps {
             Files.newOutputStream(path, StandardOpenOption.CREATE, StandardOpenOption.APPEND))) {
             StreamTransferOps.copy(output, input);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("Failed to write to path: " + path, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("Failed to write to path: " + path, e);
         }
     }
 
@@ -120,7 +120,7 @@ public final class StreamWriteOps {
      * 方法内部创建的输出流自动关闭（try-with-resources）
      * @param data 字节数据
      * @param file 目标文件
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void writeToFile(byte[] data, File file) {
         if (data == null || file == null) {
@@ -130,7 +130,7 @@ public final class StreamWriteOps {
             output.write(data);
             output.flush();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(
+            throw new com.tingfeng.util.java.base.support.exception.IOException(
                 "Failed to write to file: " + file.getPath(), e);
         }
     }
@@ -140,7 +140,7 @@ public final class StreamWriteOps {
      * 方法内部创建的输出流自动关闭（try-with-resources）
      * @param data 字节数据
      * @param path 目标路径
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void writeToFile(byte[] data, Path path) {
         if (data == null || path == null) {
@@ -150,7 +150,7 @@ public final class StreamWriteOps {
             output.write(data);
             output.flush();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("Failed to write to path: " + path, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("Failed to write to path: " + path, e);
         }
     }
 
@@ -159,7 +159,7 @@ public final class StreamWriteOps {
      * 方法内部创建的输出流自动关闭（try-with-resources）
      * @param content 字符串内容
      * @param file 目标文件
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void writeToFile(String content, File file) {
         writeToFile(content, file, StandardCharsets.UTF_8);
@@ -171,7 +171,7 @@ public final class StreamWriteOps {
      * @param content 字符串内容
      * @param file 目标文件
      * @param charset 字符编码
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void writeToFile(String content, File file, Charset charset) {
         if (content == null || file == null) {
@@ -181,7 +181,7 @@ public final class StreamWriteOps {
             output.write(content.getBytes(charset));
             output.flush();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(
+            throw new com.tingfeng.util.java.base.support.exception.IOException(
                 "Failed to write to file: " + file.getPath(), e);
         }
     }
@@ -191,7 +191,7 @@ public final class StreamWriteOps {
      * 方法内部创建的输出流自动关闭（try-with-resources）
      * @param content 字符串内容
      * @param path 目标路径
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void writeToFile(String content, Path path) {
         writeToFile(content, path, StandardCharsets.UTF_8);
@@ -203,7 +203,7 @@ public final class StreamWriteOps {
      * @param content 字符串内容
      * @param path 目标路径
      * @param charset 字符编码
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void writeToFile(String content, Path path, Charset charset) {
         if (content == null || path == null) {
@@ -213,7 +213,7 @@ public final class StreamWriteOps {
             output.write(content.getBytes(charset));
             output.flush();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("Failed to write to path: " + path, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("Failed to write to path: " + path, e);
         }
     }
 
@@ -222,7 +222,7 @@ public final class StreamWriteOps {
      * 方法内部创建的输出流自动关闭（try-with-resources）
      * @param lines 字符串列表
      * @param file 目标文件
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void writeToFile(List<String> lines, File file) {
         writeToFile(lines, file, StandardCharsets.UTF_8);
@@ -234,7 +234,7 @@ public final class StreamWriteOps {
      * @param lines 字符串列表
      * @param file 目标文件
      * @param charset 字符编码
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void writeToFile(List<String> lines, File file, Charset charset) {
         if (lines == null || file == null) {
@@ -251,7 +251,7 @@ public final class StreamWriteOps {
             }
             output.flush();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(
+            throw new com.tingfeng.util.java.base.support.exception.IOException(
                 "Failed to write to file: " + file.getPath(), e);
         }
     }
@@ -261,7 +261,7 @@ public final class StreamWriteOps {
      * 方法内部创建的输出流自动关闭（try-with-resources）
      * @param lines 字符串列表
      * @param path 目标路径
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void writeToFile(List<String> lines, Path path) {
         writeToFile(lines, path, StandardCharsets.UTF_8);
@@ -273,7 +273,7 @@ public final class StreamWriteOps {
      * @param lines 字符串列表
      * @param path 目标路径
      * @param charset 字符编码
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void writeToFile(List<String> lines, Path path, Charset charset) {
         if (lines == null || path == null) {
@@ -290,7 +290,7 @@ public final class StreamWriteOps {
             }
             output.flush();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("Failed to write to path: " + path, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("Failed to write to path: " + path, e);
         }
     }
 
@@ -301,7 +301,7 @@ public final class StreamWriteOps {
      * 注意：不关闭传入的 output，由调用方负责管理；null 内容不写入
      * @param content 字符串内容
      * @param output 输出流
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void write(String content, OutputStream output) {
         write(content, output, StandardCharsets.UTF_8);
@@ -313,7 +313,7 @@ public final class StreamWriteOps {
      * @param content 字符串内容
      * @param output 输出流
      * @param charset 字符编码
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void write(String content, OutputStream output, Charset charset) {
         if (output == null) {
@@ -326,7 +326,7 @@ public final class StreamWriteOps {
             output.write(content.getBytes(charset));
             output.flush();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 
@@ -335,7 +335,7 @@ public final class StreamWriteOps {
      * 注意：不关闭传入的 output，由调用方负责管理；null 数据不写入
      * @param data 字节数据
      * @param output 输出流
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 如果写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 如果写入失败
      */
     public static void write(byte[] data, OutputStream output) {
         if (output == null) {
@@ -348,7 +348,7 @@ public final class StreamWriteOps {
             output.write(data);
             output.flush();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 }

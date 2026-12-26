@@ -1,9 +1,9 @@
 package com.tingfeng.util.java.base.lang;
 
-import com.tingfeng.util.java.base.lang.inter.returnfunction.FunctionROne;
 import com.tingfeng.util.java.base.pool.Pool;
 import com.tingfeng.util.java.base.pool.Pools;
 
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
@@ -84,11 +84,11 @@ class StringAppendOps {
     /**
      * 一个高效的支持多线程的字符串append工具，传入StringBuilder用于自定义append
      *
-     * @param functionROne
+     * @param function 接收 StringBuilder 并返回结果的拼接函数
      * @return
      */
-    static String doAppend(FunctionROne<String, StringBuilder> functionROne) {
-        return stringBuilderPool.run(functionROne::run);
+    static String doAppend(Function<StringBuilder, String> function) {
+        return stringBuilderPool.run(function);
     }
 
     /**

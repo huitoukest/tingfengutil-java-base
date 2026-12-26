@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.net;
 
-import com.tingfeng.util.java.base.lang.exception.BaseException;
+import com.tingfeng.util.java.base.support.exception.BaseException;
 
 /**
  * HTTP 模块统一运行时异常

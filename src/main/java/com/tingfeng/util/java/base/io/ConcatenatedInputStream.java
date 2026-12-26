@@ -55,7 +55,7 @@ public class ConcatenatedInputStream extends InputStream {
             try {
                 b = current.read();
             } catch (IOException e) {
-                throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+                throw new com.tingfeng.util.java.base.support.exception.IOException(e);
             }
             if (b != -1) {
                 return b;
@@ -97,7 +97,7 @@ public class ConcatenatedInputStream extends InputStream {
             try {
                 n = current.read(b, off, len);
             } catch (IOException e) {
-                throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+                throw new com.tingfeng.util.java.base.support.exception.IOException(e);
             }
             if (n > 0) {
                 return n;
@@ -133,7 +133,7 @@ public class ConcatenatedInputStream extends InputStream {
             try {
                 skipped = current.skip(n);
             } catch (IOException e) {
-                throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+                throw new com.tingfeng.util.java.base.support.exception.IOException(e);
             }
             if (skipped > 0) {
                 total += skipped;
@@ -144,7 +144,7 @@ public class ConcatenatedInputStream extends InputStream {
             try {
                 b = current.read();
             } catch (IOException e) {
-                throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+                throw new com.tingfeng.util.java.base.support.exception.IOException(e);
             }
             if (b == -1) {
                 current = null;
@@ -170,7 +170,7 @@ public class ConcatenatedInputStream extends InputStream {
         try {
             return current.available();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
     }
 

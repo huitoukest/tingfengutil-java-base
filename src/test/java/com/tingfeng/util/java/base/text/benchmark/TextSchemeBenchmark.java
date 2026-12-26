@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.text.benchmark;
 
-import com.tingfeng.util.java.base.common.utils.TestUtils;
+import com.tingfeng.util.java.base.support.test.TestUtils;
 import com.tingfeng.util.java.base.crypto.MessageDigestUtils;
 import com.tingfeng.util.java.base.lang.Base64Utils;
 import com.tingfeng.util.java.base.text.HtmlUtils;

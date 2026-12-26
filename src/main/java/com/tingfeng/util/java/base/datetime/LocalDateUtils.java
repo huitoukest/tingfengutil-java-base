@@ -1,8 +1,5 @@
 package com.tingfeng.util.java.base.datetime;
 
-import com.tingfeng.util.java.base.text.RegExpUtils;
-import com.tingfeng.util.java.base.lang.StringUtils;
-
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -361,16 +358,16 @@ public class LocalDateUtils implements DateFormat{
      */
     public static LocalDateTime getLocalDateTime(String str,boolean isAutoConvert){
         if(isAutoConvert) {
-            if(StringUtils.isEmpty(str)) {
+            if(DateUtils.isEmptyText(str)) {
                 return null;
             }
             str = str.replaceAll("[^\\d]","");
             int length = str.length();
-            if(length == 10 && RegExpUtils.isIntegerNumber(str)){
+            if(length == 10 && DateUtils.isIntegerText(str)){
                 return LocalDateTime.ofEpochSecond(Long.parseLong(str), 0 , ZoneOffset.of(ZoneOffset.systemDefault().getId()));
             }
             //默认识别为毫秒数量
-            if(length == 13 && RegExpUtils.isIntegerNumber(str)){
+            if(length == 13 && DateUtils.isIntegerText(str)){
                 long mills = Long.parseLong(str);
                 LocalDateTime localDateTime = LocalDateTime.ofEpochSecond(mills / 1000, 0, ZoneOffset.of(ZoneOffset.systemDefault().getId()));
                 localDateTime = localDateTime.plus(mills % 1000 , ChronoUnit.MILLIS);

@@ -1,5 +1,8 @@
 package com.tingfeng.util.java.base.io.cache;
 
+
+import com.tingfeng.util.java.base.io.cache.exception.CacheStorageException;
+import com.tingfeng.util.java.base.io.cache.exception.RangeOutOfBoundsException;
 import java.io.ByteArrayInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;

@@ -454,7 +454,7 @@ public class MessageDigestUtils {
                     digest.update(buffer, 0, length);
                 }
             } catch (IOException e) {
-                throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+                throw new com.tingfeng.util.java.base.support.exception.IOException(e);
             }
             return digest.digest();
         });

@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.concurrent;
 
-import com.tingfeng.util.java.base.LogUtils;
+import com.tingfeng.util.java.base.support.log.LogUtils;
 
 import java.lang.reflect.Field;
 import java.util.concurrent.ConcurrentHashMap;

@@ -1,11 +1,10 @@
 package com.tingfeng.util.java.base.lang;
 
-import com.tingfeng.util.java.base.LogUtils;
-import com.tingfeng.util.java.base.array.ArrayUtils;
+import com.tingfeng.util.java.base.support.log.LogUtils;
 import com.tingfeng.util.java.base.common.constant.Constants;
 import com.tingfeng.util.java.base.lang.base.TrieNode;
-import com.tingfeng.util.java.base.lang.exception.BaseException;
-import com.tingfeng.util.java.base.lang.support.ReflectUtils;
+import com.tingfeng.util.java.base.support.exception.BaseException;
+import com.tingfeng.util.java.base.lang.reflect.ReflectUtils;
 import com.tingfeng.util.java.base.text.StringTemplateUtils;
 
 import java.io.ByteArrayOutputStream;
@@ -312,7 +311,11 @@ class StringConvertOps {
 
     static String reverse(Object str) {
         char[] chars = str.toString().toCharArray();
-        ArrayUtils.reverse(chars);
+        for (int i = 0, j = chars.length - 1; i < j; i++, j--) {
+            char tmp = chars[i];
+            chars[i] = chars[j];
+            chars[j] = tmp;
+        }
         return new String(chars);
     }
 

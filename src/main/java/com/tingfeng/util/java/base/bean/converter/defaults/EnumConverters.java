@@ -4,7 +4,7 @@ import com.tingfeng.util.java.base.bean.converter.ConverterConstants;
 import com.tingfeng.util.java.base.bean.converter.ConverterRegistry;
 import com.tingfeng.util.java.base.bean.converter.ConverterUtils;
 import com.tingfeng.util.java.base.lang.base.IEnum;
-import com.tingfeng.util.java.base.lang.support.GenericTypeUtils;
+import com.tingfeng.util.java.base.lang.reflect.GenericTypeUtils;
 
 import java.util.Optional;
 

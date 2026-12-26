@@ -40,7 +40,7 @@ public class RangeCachingInputStreamTest {
         @Override
         public void write(long blockIndex, byte[] data) {
             if (writeFails) {
-                throw new com.tingfeng.util.java.base.lang.exception.IOException("write failed");
+                throw new com.tingfeng.util.java.base.support.exception.IOException("write failed");
             }
             blocks.put(blockIndex, data.clone());
         }
@@ -229,7 +229,7 @@ public class RangeCachingInputStreamTest {
         try {
             new RangeCachingInputStream(new ByteArrayInputStream(src), 128, -1, cache, cache, BS);
             Assert.fail("expected project IOException");
-        } catch (com.tingfeng.util.java.base.lang.exception.IOException expected) {
+        } catch (com.tingfeng.util.java.base.support.exception.IOException expected) {
             // 构造定位 skipFully 不足
         }
     }

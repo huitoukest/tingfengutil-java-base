@@ -120,13 +120,13 @@ public class PooledSocketTransportTest {
 
     @Test
     public void testPoolConfigDefaultsValidationAndToBuilder() {
-        PoolConfig defaults = PoolConfig.defaults();
+        ConnectionPoolConfig defaults = ConnectionPoolConfig.defaults();
         assertEquals(64, defaults.getMaxTotal());
         assertEquals(8, defaults.getMaxPerRoute());
         assertEquals(60000L, defaults.getIdleTimeoutMillis());
         assertEquals(5000L, defaults.getAcquireTimeoutMillis());
 
-        PoolConfig custom = PoolConfig.builder()
+        ConnectionPoolConfig custom = ConnectionPoolConfig.builder()
                 .maxTotal(10).maxPerRoute(3).idleTimeoutMillis(1000).acquireTimeoutMillis(0).build();
         assertEquals(10, custom.getMaxTotal());
         assertEquals(3, custom.getMaxPerRoute());
@@ -136,35 +136,35 @@ public class PooledSocketTransportTest {
         assertEquals(3, custom.toBuilder().build().getMaxPerRoute());
 
         try {
-            PoolConfig.builder().maxTotal(0);
+            ConnectionPoolConfig.builder().maxTotal(0);
             fail("expected IllegalArgumentException");
         } catch (IllegalArgumentException expected) {
             // ok
         }
         try {
-            PoolConfig.builder().maxPerRoute(0);
+            ConnectionPoolConfig.builder().maxPerRoute(0);
             fail("expected IllegalArgumentException");
         } catch (IllegalArgumentException expected) {
             // ok
         }
         try {
-            PoolConfig.builder().idleTimeoutMillis(-1);
+            ConnectionPoolConfig.builder().idleTimeoutMillis(-1);
             fail("expected IllegalArgumentException");
         } catch (IllegalArgumentException expected) {
             // ok
         }
         try {
-            PoolConfig.builder().acquireTimeoutMillis(-1);
+            ConnectionPoolConfig.builder().acquireTimeoutMillis(-1);
             fail("expected IllegalArgumentException");
         } catch (IllegalArgumentException expected) {
             // ok
         }
-        assertEquals(PoolConfig.defaults(), transport.getPoolConfig());
+        assertEquals(ConnectionPoolConfig.defaults(), transport.getPoolConfig());
     }
 
     @Test
     public void testInitialPoolStats() {
-        PoolStats stats = transport.getPoolStats();
+        ConnectionPoolStats stats = transport.getPoolStats();
         assertEquals(0L, stats.getCreatedCount());
         assertEquals(0L, stats.getReusedCount());
         assertEquals(0L, stats.getClosedCount());
@@ -330,7 +330,7 @@ public class PooledSocketTransportTest {
     @Test
     public void testIdleTimeoutEviction() throws Exception {
         PooledSocketTransport shortIdle = new PooledSocketTransport(
-                PoolConfig.builder().idleTimeoutMillis(120).build());
+                ConnectionPoolConfig.builder().idleTimeoutMillis(120).build());
         try {
             HttpClient http = client(shortIdle, HttpConfig.defaults());
             assertTrue(http.get("/echo").execute().getBodyAsString().contains("method=GET"));
@@ -338,7 +338,7 @@ public class PooledSocketTransportTest {
             Thread.sleep(250);
             assertTrue(http.get("/echo").execute().getBodyAsString().contains("method=GET"));
             assertEquals(2, server.getRemotePorts().size());
-            PoolStats stats = shortIdle.getPoolStats();
+            ConnectionPoolStats stats = shortIdle.getPoolStats();
             assertEquals(2L, stats.getCreatedCount());
             assertTrue(stats.getEvictedCount() >= 1L);
             assertEquals(stats.getCreatedCount(), stats.getClosedCount() + stats.getTotalOpenCount());
@@ -388,7 +388,7 @@ public class PooledSocketTransportTest {
             for (Future<Integer> future : futures) {
                 assertEquals(Integer.valueOf(200), future.get(20, TimeUnit.SECONDS));
             }
-            PoolStats stats = transport.getPoolStats();
+            ConnectionPoolStats stats = transport.getPoolStats();
             assertEquals(0, stats.getInUseCount());
             assertEquals(stats.getCreatedCount(), stats.getClosedCount() + stats.getTotalOpenCount());
             assertTrue(stats.getCreatedCount() <= 8L);
@@ -400,7 +400,7 @@ public class PooledSocketTransportTest {
     @Test
     public void testMaxPerRouteAndMaxTotalQueueing() throws Exception {
         final PooledSocketTransport limited = new PooledSocketTransport(
-                PoolConfig.builder().maxTotal(2).maxPerRoute(2).acquireTimeoutMillis(5000).build());
+                ConnectionPoolConfig.builder().maxTotal(2).maxPerRoute(2).acquireTimeoutMillis(5000).build());
         try {
             final HttpClient http = client(limited, HttpConfig.defaults());
             ExecutorService pool = Executors.newFixedThreadPool(6);
@@ -419,7 +419,7 @@ public class PooledSocketTransportTest {
                 for (Future<Integer> future : futures) {
                     assertEquals(Integer.valueOf(200), future.get(20, TimeUnit.SECONDS));
                 }
-                PoolStats stats = limited.getPoolStats();
+                ConnectionPoolStats stats = limited.getPoolStats();
                 assertTrue(stats.getCreatedCount() <= 2L);
                 assertEquals(0, stats.getInUseCount());
                 assertEquals(stats.getCreatedCount(), stats.getClosedCount() + stats.getTotalOpenCount());
@@ -434,7 +434,7 @@ public class PooledSocketTransportTest {
     @Test
     public void testAcquireTimeoutWhenPoolFull() throws Exception {
         final PooledSocketTransport limited = new PooledSocketTransport(
-                PoolConfig.builder().maxTotal(1).maxPerRoute(1).acquireTimeoutMillis(0).build());
+                ConnectionPoolConfig.builder().maxTotal(1).maxPerRoute(1).acquireTimeoutMillis(0).build());
         try {
             final HttpConfig config = HttpConfig.builder().poolAcquireTimeout(200).readTimeout(5000).build();
             final HttpClient http = client(limited, config);

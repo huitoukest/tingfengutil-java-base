@@ -14,6 +14,11 @@ import java.io.File;
 public interface FileCopyStrategy {
 
     /**
+     * 默认拷贝缓冲区大小：4KB
+     */
+    int DEFAULT_BUFFER_SIZE = 4096;
+
+    /**
      * 拷贝文件（无进度回调）
      * @param src 源文件
      * @param dest 目标文件

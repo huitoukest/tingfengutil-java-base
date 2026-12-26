@@ -1,10 +1,10 @@
 package com.tingfeng.util.java.base.lang;
 
-import com.tingfeng.util.java.base.common.constant.ObjectType;
-import com.tingfeng.util.java.base.common.constant.PrimitiveType;
-import com.tingfeng.util.java.base.lang.base.ConvertI;
+import com.tingfeng.util.java.base.lang.base.ObjectType;
+import com.tingfeng.util.java.base.lang.base.PrimitiveType;
 import com.tingfeng.util.java.base.datetime.DateUtils;
-import com.tingfeng.util.java.base.lang.StringUtils;
+
+import java.util.function.Function;
 
 import java.beans.XMLDecoder;
 import java.io.BufferedInputStream;
@@ -452,7 +452,7 @@ class ObjectTypeOps {
      * @param <S>          源值类型
      * @return 转换后的值或默认值
      */
-    static <T, S> T getValue(T defaultValue, S source, ConvertI<S, T> convert) {
+    static <T, S> T getValue(T defaultValue, S source, Function<S, T> convert) {
         if (source == null) {
             return defaultValue;
         }

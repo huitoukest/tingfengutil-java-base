@@ -3,7 +3,7 @@ package com.tingfeng.util.java.base.net.soap.impl;
 import com.tingfeng.util.java.base.net.soap.SoapCall;
 import com.tingfeng.util.java.base.net.soap.SoapException;
 import com.tingfeng.util.java.base.net.soap.SoapResponseMeta;
-import com.tingfeng.util.java.base.net.soap.inter.SoapPayloadCodec;
+import com.tingfeng.util.java.base.net.soap.spi.SoapPayloadCodec;
 
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.stream.XMLStreamWriter;
@@ -11,7 +11,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 原始 XML 动态载荷编解码实现（核心默认路径，不依赖 JAXB，公开 SPI 位于 {@code net.soap.inter}）。
+ * 原始 XML 动态载荷编解码实现（核心默认路径，不依赖 JAXB，公开 SPI 位于 {@code net.soap.spi}）。
  *
  * <p>写入直接复用 {@link StaxSoapEnvelopeCodec#writeBody}（StAX 转义、xop:Include、base64 与
  * 参数类型规则一致）；读取通过 {@link SoapXmlSupport#captureRemainingBodyXml} 捕获 Body 子元素

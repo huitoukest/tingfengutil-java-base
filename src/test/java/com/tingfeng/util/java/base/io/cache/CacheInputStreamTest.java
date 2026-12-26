@@ -1,5 +1,9 @@
 package com.tingfeng.util.java.base.io.cache;
 
+
+import com.tingfeng.util.java.base.io.cache.exception.CacheStreamException;
+import com.tingfeng.util.java.base.io.cache.exception.RangeOutOfBoundsException;
+import com.tingfeng.util.java.base.io.cache.exception.UpstreamStreamException;
 import com.tingfeng.util.java.base.io.cache.store.CacheStoreConfig;
 import com.tingfeng.util.java.base.io.cache.store.CleanResult;
 import org.junit.Assert;

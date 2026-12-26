@@ -1,8 +1,7 @@
 package com.tingfeng.util.java.base.collection;
 
 import com.tingfeng.util.java.base.collection.base.DefaultTreeNode;
-import com.tingfeng.util.java.base.collection.support.TreeHelper;
-import com.tingfeng.util.java.base.lang.inter.returnfunction.FunctionROne;
+import com.tingfeng.util.java.base.collection.tree.TreeHelper;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -364,8 +363,8 @@ public class TreeUtilsTest {
         List<DefaultTreeNode> treeNodes = buildSimpleTree();
         List<DefaultTreeNode> tree = TreeUtils.getTreeList(treeNodes, Comparator.comparingInt(DefaultTreeNode::getSortValue));
 
-        FunctionROne<List<DefaultTreeNode>, DefaultTreeNode> getChildren = DefaultTreeNode::getChildren;
-        FunctionROne<DefaultTreeNode, DefaultTreeNode> getSelf = n -> n;
+        Function<DefaultTreeNode, List<DefaultTreeNode>> getChildren = DefaultTreeNode::getChildren;
+        Function<DefaultTreeNode, DefaultTreeNode> getSelf = n -> n;
 
         List<DefaultTreeNode> flat = TreeUtils.flatList(tree, getChildren, getSelf);
 
@@ -374,8 +373,8 @@ public class TreeUtilsTest {
 
     @Test
     public void testFlatListEmpty() {
-        FunctionROne<List<DefaultTreeNode>, DefaultTreeNode> getChildren = DefaultTreeNode::getChildren;
-        FunctionROne<DefaultTreeNode, DefaultTreeNode> getSelf = n -> n;
+        Function<DefaultTreeNode, List<DefaultTreeNode>> getChildren = DefaultTreeNode::getChildren;
+        Function<DefaultTreeNode, DefaultTreeNode> getSelf = n -> n;
 
         List<DefaultTreeNode> flat = TreeUtils.flatList(Collections.emptyList(), getChildren, getSelf);
         Assert.assertTrue(flat.isEmpty());

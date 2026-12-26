@@ -14,6 +14,7 @@ import java.net.URI;
 import java.net.URL;
 import java.nio.charset.Charset;
 import java.nio.file.Path;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -22,15 +23,15 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * IO流处理工具类（存量兼容门面）
+ * IO 流处理工具类（统一门面）。
  *
- * 全部方法委托至拆分后的实现类，签名与行为与拆分前完全一致；新增能力请直接使用实现类：
+ * <p>所有公开能力集中在本门面，实现拆分到同包的包级私有 Ops：
  * StreamOps（流创建/转换/缓冲/按行读取/关闭）、StreamTransferOps（拷贝/管道/合并）、
- * StreamWriteOps（写入文件）、StreamAsyncOps（异步流处理/线程池适配）。
+ * StreamWriteOps（写入文件）、StreamAsyncOps（异步流处理/线程池适配）。</p>
  *
  * @author huitoukest
  */
-public class IOUtils {
+public final class IOUtils {
 
     /**
      * 默认背压缓冲区大小：8MB
@@ -449,5 +450,157 @@ public class IOUtils {
     /** 异步方法完成后关闭自管池，同 {@link StreamAsyncOps#shutdownIfSelfManaged(ExecutorService)} */
     public static void shutdownIfSelfManaged(ExecutorService es) {
         StreamAsyncOps.shutdownIfSelfManaged(es);
+    }
+
+    // ==================== 流转换与读取扩展 ====================
+
+    /** Reader 转为 byte[]（UTF-8），同 {@link StreamOps#toByteArray(Reader)} */
+    public static byte[] toByteArray(Reader reader) {
+        return StreamOps.toByteArray(reader);
+    }
+
+    /** URL 内容转为 byte[]，同 {@link StreamOps#toByteArray(URL)} */
+    public static byte[] toByteArray(URL url) {
+        return StreamOps.toByteArray(url);
+    }
+
+    /** URI 内容转为 byte[]，同 {@link StreamOps#toByteArray(URI)} */
+    public static byte[] toByteArray(URI uri) {
+        return StreamOps.toByteArray(uri);
+    }
+
+    /** 文件内容转为 byte[]，同 {@link StreamOps#toByteArray(File)} */
+    public static byte[] toByteArray(File file) {
+        return StreamOps.toByteArray(file);
+    }
+
+    /** 文件内容转为 byte[]，同 {@link StreamOps#toByteArray(Path)} */
+    public static byte[] toByteArray(Path path) {
+        return StreamOps.toByteArray(path);
+    }
+
+    /** 判断输入流是否为空，同 {@link StreamOps#isEmpty(InputStream)} */
+    public static boolean isEmpty(InputStream input) {
+        return StreamOps.isEmpty(input);
+    }
+
+    /** 判断两个输入流内容是否相等，同 {@link StreamOps#contentEquals(InputStream, InputStream)} */
+    public static boolean contentEquals(InputStream input1, InputStream input2) {
+        return StreamOps.contentEquals(input1, input2);
+    }
+
+    /** 跳过指定字节数，同 {@link StreamOps#skipFully(InputStream, long)} */
+    public static long skipFully(InputStream input, long n) {
+        return StreamOps.skipFully(input, n);
+    }
+
+    /** 将输入流读满缓冲区，同 {@link StreamOps#readFully(InputStream, byte[])} */
+    public static void readFully(InputStream input, byte[] buffer) {
+        StreamOps.readFully(input, buffer);
+    }
+
+    /** 拼接多个输入流，同 {@link StreamOps#concatenate(InputStream...)} */
+    public static ConcatenatedInputStream concatenate(InputStream... sources) {
+        return StreamOps.concatenate(sources);
+    }
+
+    /** 拼接多个输入流，同 {@link StreamOps#concatenate(List)} */
+    public static ConcatenatedInputStream concatenate(List<InputStream> sources) {
+        return StreamOps.concatenate(sources);
+    }
+
+    /** 拼接多个输入流，同 {@link StreamOps#concatenate(Enumeration)} */
+    public static ConcatenatedInputStream concatenate(Enumeration<? extends InputStream> sources) {
+        return StreamOps.concatenate(sources);
+    }
+
+    /** 从 Reader 按行读取并回调，同 {@link StreamOps#readLines(Reader, Consumer)} */
+    public static void readLines(Reader reader, Consumer<String> lineConsumer) {
+        StreamOps.readLines(reader, lineConsumer);
+    }
+
+    /** 从输入流按行读取到列表，同 {@link StreamOps#readLines(InputStream, Charset, List)} */
+    public static void readLines(InputStream input, Charset charset, List<String> lines) {
+        StreamOps.readLines(input, charset, lines);
+    }
+
+    /** 从 Reader 按行读取到列表，同 {@link StreamOps#readLines(Reader, List)} */
+    public static void readLines(Reader reader, List<String> lines) {
+        StreamOps.readLines(reader, lines);
+    }
+
+    /** 读取最多 n 个字节，同 {@link StreamOps#readNBytes(InputStream, int)} */
+    public static byte[] readNBytes(InputStream input, int n) {
+        return StreamOps.readNBytes(input, n);
+    }
+
+    /** 惰性行迭代器（输入流），同 {@link StreamOps#lineIterator(InputStream, Charset)} */
+    public static LineIterator lineIterator(InputStream input, Charset charset) {
+        return StreamOps.lineIterator(input, charset);
+    }
+
+    /** 惰性行迭代器（Reader），同 {@link StreamOps#lineIterator(Reader)} */
+    public static LineIterator lineIterator(Reader reader) {
+        return StreamOps.lineIterator(reader);
+    }
+
+    /** 从 Reader 按行读取为列表，同 {@link StreamOps#readLinesToList(Reader)} */
+    public static List<String> readLinesToList(Reader reader) {
+        return StreamOps.readLinesToList(reader);
+    }
+
+    // ==================== 拷贝扩展 ====================
+
+    /** 拷贝并返回字节数，同 {@link StreamTransferOps#copyCount(OutputStream, InputStream)} */
+    public static long copyCount(OutputStream output, InputStream input) {
+        return StreamTransferOps.copyCount(output, input);
+    }
+
+    /** 拷贝并返回字节数（完整参数），同 {@link StreamTransferOps#copyCount(OutputStream, InputStream, int, boolean, Consumer)} */
+    public static long copyCount(OutputStream output, InputStream input, int bufferSize,
+                                 boolean closeStream, Consumer<Long> readSizeCallBack) {
+        return StreamTransferOps.copyCount(output, input, bufferSize, closeStream, readSizeCallBack);
+    }
+
+    /** Reader 到 Writer 拷贝，返回字符数，同 {@link StreamTransferOps#copy(Writer, Reader)} */
+    public static long copy(Writer writer, Reader reader) {
+        return StreamTransferOps.copy(writer, reader);
+    }
+
+    /** Reader 到输出流拷贝，返回字节数，同 {@link StreamTransferOps#copy(OutputStream, Reader, Charset)} */
+    public static long copy(OutputStream output, Reader reader, Charset charset) {
+        return StreamTransferOps.copy(output, reader, charset);
+    }
+
+    /** 输入流到 Writer 拷贝，返回字符数，同 {@link StreamTransferOps#copy(Writer, InputStream, Charset)} */
+    public static long copy(Writer writer, InputStream input, Charset charset) {
+        return StreamTransferOps.copy(writer, input, charset);
+    }
+
+    // ==================== 写入扩展 ====================
+
+    /** 输入流追加或覆盖写入文件，同 {@link StreamWriteOps#writeToFile(InputStream, File, boolean)} */
+    public static void writeToFile(InputStream input, File file, boolean append) {
+        StreamWriteOps.writeToFile(input, file, append);
+    }
+
+    /** 输入流追加或覆盖写入文件，同 {@link StreamWriteOps#writeToFile(InputStream, Path, boolean)} */
+    public static void writeToFile(InputStream input, Path path, boolean append) {
+        StreamWriteOps.writeToFile(input, path, append);
+    }
+
+    /** 字符串写入输出流（UTF-8），同 {@link StreamWriteOps#write(String, OutputStream)} */
+    public static void write(String content, OutputStream output) {
+        StreamWriteOps.write(content, output);
+    }
+
+    /** 字符串写入输出流，同 {@link StreamWriteOps#write(String, OutputStream, Charset)} */
+    public static void write(String content, OutputStream output, Charset charset) {
+        StreamWriteOps.write(content, output, charset);
+    }
+
+    /** 字节数组写入输出流，同 {@link StreamWriteOps#write(byte[], OutputStream)} */
+    public static void write(byte[] data, OutputStream output) {
+        StreamWriteOps.write(data, output);
     }
 }

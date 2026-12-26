@@ -1,9 +1,9 @@
 package com.tingfeng.util.java.base.bean.copier;
 
-import com.tingfeng.util.java.base.LogUtils;
+import com.tingfeng.util.java.base.support.log.LogUtils;
 import com.tingfeng.util.java.base.cache.SimpleCacheHelper;
-import com.tingfeng.util.java.base.lang.exception.BaseException;
-import com.tingfeng.util.java.base.lang.support.ReflectUtils;
+import com.tingfeng.util.java.base.support.exception.BaseException;
+import com.tingfeng.util.java.base.lang.reflect.ReflectUtils;
 
 import java.beans.BeanInfo;
 import java.beans.IntrospectionException;

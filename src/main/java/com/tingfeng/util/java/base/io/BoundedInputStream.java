@@ -57,7 +57,7 @@ public class BoundedInputStream extends InputStream {
         try {
             b = source.read();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
         if (b == -1) {
             return -1;
@@ -96,7 +96,7 @@ public class BoundedInputStream extends InputStream {
         try {
             n = source.read(b, off, toRead);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
         if (n > 0) {
             count += n;
@@ -127,7 +127,7 @@ public class BoundedInputStream extends InputStream {
         try {
             skipped = source.skip(toSkip);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
         if (skipped > 0) {
             count += skipped;
@@ -150,7 +150,7 @@ public class BoundedInputStream extends InputStream {
         try {
             avail = source.available();
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException(e);
         }
         if (avail < 0) {
             avail = 0;

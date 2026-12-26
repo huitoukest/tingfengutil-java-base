@@ -64,7 +64,7 @@ public class PooledSocketTransportConcurrencyTest {
         fail("condition not met within " + timeoutMillis + " ms");
     }
 
-    private static void assertConserved(PoolStats stats) {
+    private static void assertConserved(ConnectionPoolStats stats) {
         assertEquals("created == closed + totalOpen", stats.getCreatedCount(),
                 stats.getClosedCount() + stats.getTotalOpenCount());
         assertTrue("idle <= totalOpen", stats.getIdleCount() <= stats.getTotalOpenCount());
@@ -76,7 +76,7 @@ public class PooledSocketTransportConcurrencyTest {
         MockHttpServer s1 = MockHttpServer.start();
         MockHttpServer s2 = MockHttpServer.start();
         PooledSocketTransport transport = new PooledSocketTransport(
-                PoolConfig.builder().maxTotal(3).maxPerRoute(2).acquireTimeoutMillis(10000).build());
+                ConnectionPoolConfig.builder().maxTotal(3).maxPerRoute(2).acquireTimeoutMillis(10000).build());
         ExecutorService workers = Executors.newFixedThreadPool(12);
         try {
             final HttpConfig config = HttpConfig.defaults();
@@ -105,7 +105,7 @@ public class PooledSocketTransportConcurrencyTest {
             for (Future<Void> future : futures) {
                 future.get(20, TimeUnit.SECONDS);
             }
-            PoolStats stats = transport.getPoolStats();
+            ConnectionPoolStats stats = transport.getPoolStats();
             assertConserved(stats);
             assertTrue("peak totalOpen=" + peakTotal.get(), peakTotal.get() <= 3);
             assertTrue("totalOpen=" + stats.getTotalOpenCount(), stats.getTotalOpenCount() <= 3);
@@ -118,7 +118,7 @@ public class PooledSocketTransportConcurrencyTest {
                     s2.getRemotePorts().size() <= 2);
 
             transport.close();
-            PoolStats closed = transport.getPoolStats();
+            ConnectionPoolStats closed = transport.getPoolStats();
             assertConserved(closed);
             assertEquals(0, closed.getTotalOpenCount());
             assertEquals(0, closed.getIdleCount());
@@ -136,7 +136,7 @@ public class PooledSocketTransportConcurrencyTest {
     public void testSaturatedSingleConnectionHandoff() throws Exception {
         MockHttpServer server = MockHttpServer.start();
         PooledSocketTransport transport = new PooledSocketTransport(
-                PoolConfig.builder().maxTotal(1).maxPerRoute(1).acquireTimeoutMillis(10000).build());
+                ConnectionPoolConfig.builder().maxTotal(1).maxPerRoute(1).acquireTimeoutMillis(10000).build());
         ExecutorService workers = Executors.newFixedThreadPool(8);
         try {
             final HttpConfig config = HttpConfig.defaults();
@@ -163,7 +163,7 @@ public class PooledSocketTransportConcurrencyTest {
             for (Future<Void> future : futures) {
                 future.get(20, TimeUnit.SECONDS);
             }
-            PoolStats stats = transport.getPoolStats();
+            ConnectionPoolStats stats = transport.getPoolStats();
             assertConserved(stats);
             assertEquals(1, peakTotal.get());
             assertEquals(1L, stats.getCreatedCount());
@@ -181,7 +181,7 @@ public class PooledSocketTransportConcurrencyTest {
     public void testAcquireTimeoutCancelAndCloseWakeWaiters() throws Exception {
         MockHttpServer server = MockHttpServer.start();
         final PooledSocketTransport transport = new PooledSocketTransport(
-                PoolConfig.builder().maxTotal(1).maxPerRoute(1).acquireTimeoutMillis(0).build());
+                ConnectionPoolConfig.builder().maxTotal(1).maxPerRoute(1).acquireTimeoutMillis(0).build());
         final HttpConfig timedConfig = HttpConfig.builder().poolAcquireTimeout(400).build();
         final HttpConfig infiniteConfig = HttpConfig.builder().poolAcquireTimeout(0).build();
         final CountDownLatch holderEntered = new CountDownLatch(1);
@@ -285,7 +285,7 @@ public class PooledSocketTransportConcurrencyTest {
 
             holderRelease.countDown();
             holder.join(5000L);
-            PoolStats stats = transport.getPoolStats();
+            ConnectionPoolStats stats = transport.getPoolStats();
             assertConserved(stats);
             assertEquals(0, stats.getTotalOpenCount());
             assertEquals(0, stats.getInUseCount());

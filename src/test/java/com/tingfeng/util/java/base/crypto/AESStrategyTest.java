@@ -252,7 +252,7 @@ public class AESStrategyTest {
     @Test
     public void testGetType() {
         Assert.assertEquals("算法类型应为 AES",
-            com.tingfeng.util.java.base.common.constant.EncryptionAlgorithmType.AES,
+            com.tingfeng.util.java.base.crypto.EncryptionAlgorithmType.AES,
             strategy.getType());
     }
 

@@ -93,7 +93,7 @@ public class FileRangeCache implements CacheReader, CacheWriter {
         try {
             Files.createDirectories(cacheDir);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("create cache dir failed: " + cacheDir, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("create cache dir failed: " + cacheDir, e);
         }
     }
 
@@ -103,7 +103,7 @@ public class FileRangeCache implements CacheReader, CacheWriter {
      * 精确命中判定由流层期望块长校验完成
      * @param blockIndex 块索引
      * @return 缓存块字节数据；不存在或损坏返回 null
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 缓存读取失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 缓存读取失败
      */
     @Override
     public byte[] read(long blockIndex) {
@@ -118,7 +118,7 @@ public class FileRangeCache implements CacheReader, CacheWriter {
             }
             return Files.readAllBytes(file);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("read cache block failed: " + file, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("read cache block failed: " + file, e);
         }
     }
 
@@ -127,7 +127,7 @@ public class FileRangeCache implements CacheReader, CacheWriter {
      * 临时文件 + ATOMIC_MOVE 原子替换；文件系统不支持原子移动时降级为普通替换
      * @param blockIndex 块索引
      * @param data 块数据，不允许为 null
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 缓存写入失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 缓存写入失败
      */
     @Override
     public void write(long blockIndex, byte[] data) {
@@ -145,7 +145,7 @@ public class FileRangeCache implements CacheReader, CacheWriter {
                 Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("write cache block failed: " + target, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("write cache block failed: " + target, e);
         }
     }
 
@@ -153,7 +153,7 @@ public class FileRangeCache implements CacheReader, CacheWriter {
      * 清除全部缓存块文件（缓存失效入口）
      * cacheKey 非空时清除 cacheDir/{cacheKey}/ 子目录全部内容；
      * cacheKey 为空时清除 cacheDir 下全部内容（目录本身保留）
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 清除失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 清除失败
      */
     public void clear() {
         Path dir = cacheKey != null ? cacheDir.resolve(cacheKey) : cacheDir;
@@ -164,13 +164,13 @@ public class FileRangeCache implements CacheReader, CacheWriter {
      * 删除指定索引的缓存块（损坏块淘汰入口）
      * 块不存在时无操作
      * @param blockIndex 块索引
-     * @throws com.tingfeng.util.java.base.lang.exception.IOException 删除失败
+     * @throws com.tingfeng.util.java.base.support.exception.IOException 删除失败
      */
     public void deleteBlock(long blockIndex) {
         try {
             Files.deleteIfExists(blockFile(blockIndex));
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("delete cache block failed", e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("delete cache block failed", e);
         }
     }
 
@@ -227,7 +227,7 @@ public class FileRangeCache implements CacheReader, CacheWriter {
                 .filter(path -> !path.equals(dir))
                 .forEach(FileRangeCache::deleteQuietly);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("clear cache failed: " + dir, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("clear cache failed: " + dir, e);
         }
     }
 
@@ -239,7 +239,7 @@ public class FileRangeCache implements CacheReader, CacheWriter {
         try {
             Files.deleteIfExists(path);
         } catch (IOException e) {
-            throw new com.tingfeng.util.java.base.lang.exception.IOException("delete cache file failed: " + path, e);
+            throw new com.tingfeng.util.java.base.support.exception.IOException("delete cache file failed: " + path, e);
         }
     }
 }

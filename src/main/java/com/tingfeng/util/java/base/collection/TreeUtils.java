@@ -1,13 +1,10 @@
 package com.tingfeng.util.java.base.collection;
 
 import com.tingfeng.util.java.base.collection.base.TreeTraverseContext;
-import com.tingfeng.util.java.base.common.constant.TraversalPolicy;
-import com.tingfeng.util.java.base.collection.support.TreeHelper;
-import com.tingfeng.util.java.base.lang.inter.returnfunction.FunctionROne;
-import com.tingfeng.util.java.base.lang.inter.returnfunction.FunctionRThree;
-import com.tingfeng.util.java.base.lang.inter.returnfunction.FunctionRTwo;
-import com.tingfeng.util.java.base.lang.inter.voidfunction.FunctionVTwo;
-import com.tingfeng.util.java.base.collection.support.tree.Traverse;
+import com.tingfeng.util.java.base.collection.tree.TraversalPolicy;
+import com.tingfeng.util.java.base.collection.tree.TreeHelper;
+import com.tingfeng.util.java.base.collection.tree.Traverse;
+import com.tingfeng.util.java.base.lang.function.Function3;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
@@ -176,7 +173,7 @@ public final class TreeUtils {
      */
     private static <T> void traverseWithCollector(List<T> treeList, int level,
                                                    Function<T, List<T>> childrenGetter,
-                                                   FunctionRThree<Boolean, T, Integer, Boolean> callback) {
+                                                   Function3<T, Integer, Boolean, Boolean> callback) {
         if (treeList == null || treeList.isEmpty()) {
             return;
         }
@@ -188,7 +185,7 @@ public final class TreeUtils {
             int levelSize = queue.size();
             for (int i = 0; i < levelSize; i++) {
                 T node = queue.poll();
-                boolean continueTraverse = callback.run(node, currentLevel, true);
+                boolean continueTraverse = callback.apply(node, currentLevel, true);
                 if (continueTraverse) {
                     List<T> children = childrenGetter.apply(node);
                     if (children != null && !children.isEmpty()) {
@@ -404,9 +401,9 @@ public final class TreeUtils {
      * @return 树的根节点列表
      */
     public static <T> List<T> getTreeList(List<T> list,
-                                          FunctionVTwo<T, T> setChildren,
-                                          FunctionRTwo<Boolean, T, T> isParent,
-                                          FunctionROne<Object, T> getRootValue) {
+                                          BiConsumer<T, T> setChildren,
+                                          BiFunction<T, T, Boolean> isParent,
+                                          Function<T, Object> getRootValue) {
         if (list == null || list.isEmpty()) {
             return Collections.emptyList();
         }
@@ -416,7 +413,7 @@ public final class TreeUtils {
 
         // O(n) 构建 parentMap 和 valueToNodeMap
         for (T node : list) {
-            Object nodeValue = getRootValue.run(node);
+            Object nodeValue = getRootValue.apply(node);
             valueToNodeMap.put(nodeValue, node);
         }
 
@@ -424,9 +421,9 @@ public final class TreeUtils {
             Object parentValue = null;
             boolean isRoot = true;
             for (T other : list) {
-                if (isParent.run(node, other)) {
+                if (isParent.apply(node, other)) {
                     isRoot = false;
-                    parentValue = getRootValue.run(other);
+                    parentValue = getRootValue.apply(other);
                     break;
                 }
             }
@@ -444,7 +441,7 @@ public final class TreeUtils {
             T parent = valueToNodeMap.get(parentValue);
             if (parent != null) {
                 for (T child : children) {
-                    setChildren.run(child, parent);
+                    setChildren.accept(child, parent);
                 }
             }
         }
@@ -497,8 +494,8 @@ public final class TreeUtils {
      * @return 展平后的列表
      */
     public static <T> List<T> flatList(List<T> list,
-                                       FunctionROne<List<T>, T> getChildren,
-                                       FunctionROne<T, T> getSelf) {
+                                       Function<T, List<T>> getChildren,
+                                       Function<T, T> getSelf) {
         if (list == null || list.isEmpty()) {
             return Collections.emptyList();
         }
@@ -508,12 +505,12 @@ public final class TreeUtils {
     }
 
     private static <T> void flatListRecursively(List<T> list,
-                                                FunctionROne<List<T>, T> getChildren,
-                                                FunctionROne<T, T> getSelf,
+                                                Function<T, List<T>> getChildren,
+                                                Function<T, T> getSelf,
                                                 List<T> result) {
         for (T node : list) {
-            result.add(getSelf.run(node));
-            List<T> children = getChildren.run(node);
+            result.add(getSelf.apply(node));
+            List<T> children = getChildren.apply(node);
             if (children != null && !children.isEmpty()) {
                 flatListRecursively(children, getChildren, getSelf, result);
             }

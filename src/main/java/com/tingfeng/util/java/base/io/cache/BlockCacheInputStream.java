@@ -1,6 +1,10 @@
 package com.tingfeng.util.java.base.io.cache;
 
-import com.tingfeng.util.java.base.LogUtils;
+
+import com.tingfeng.util.java.base.io.cache.exception.CacheStreamException;
+import com.tingfeng.util.java.base.io.cache.exception.RangeOutOfBoundsException;
+import com.tingfeng.util.java.base.io.cache.exception.UpstreamStreamException;
+import com.tingfeng.util.java.base.support.log.LogUtils;
 import com.tingfeng.util.java.base.io.cache.store.BlockCache;
 import com.tingfeng.util.java.base.io.cache.store.CacheCleaner;
 import com.tingfeng.util.java.base.io.cache.store.CleanResult;

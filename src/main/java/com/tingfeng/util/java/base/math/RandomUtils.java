@@ -1,7 +1,7 @@
 package com.tingfeng.util.java.base.math;
 
 import com.tingfeng.util.java.base.array.ArrayUtils;
-import com.tingfeng.util.java.base.common.constant.RandomType;
+import com.tingfeng.util.java.base.math.RandomType;
 import com.tingfeng.util.java.base.lang.ObjectUtils;
 import com.tingfeng.util.java.base.lang.StringUtils;
 

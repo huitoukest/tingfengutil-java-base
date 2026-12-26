@@ -1,9 +1,7 @@
 package com.tingfeng.util.java.base.collection;
 
 import com.tingfeng.util.java.base.lang.base.Tuple2;
-import com.tingfeng.util.java.base.lang.exception.BaseException;
-import com.tingfeng.util.java.base.lang.base.ConvertI;
-import com.tingfeng.util.java.base.lang.inter.returnfunction.FunctionRTwo;
+import com.tingfeng.util.java.base.support.exception.BaseException;
 import com.tingfeng.util.java.base.lang.StringUtils;
 import com.tingfeng.util.java.base.math.RandomUtils;
 
@@ -37,7 +35,7 @@ public class CollectionUtils {
      * @param <T>
      * @return
      */
-    public static <T> List<T> getList(String sourceString, String regex, ConvertI<String, T> convert) {
+    public static <T> List<T> getList(String sourceString, String regex, Function<String, T> convert) {
         if (StringUtils.isEmpty(sourceString)) {
             return Collections.emptyList();
         }
@@ -440,11 +438,11 @@ public class CollectionUtils {
      * @param open 字符串开始符号 ; if null or empty , not use
      * @param close 字符串结尾符号 ; if null or empty , not use
      * @param separator  拼接集合中元素的分隔符 if null or empty , not use
-     * @param itemToStrF 将集合中元素转为String.  FunctionRTwo[返回类型: String, 当前遍历的元素: T, 索引Index : Integer]
+     * @param itemToStrF 将集合中元素转为String.  BiFunction[(当前遍历的元素: T, 索引Index : Integer) -> String]
      * @param <T>
      * @return
      */
-    public static <T> String toString(Collection<T> collection, String open, String close, String separator, FunctionRTwo<String, T, Integer> itemToStrF) {
+    public static <T> String toString(Collection<T> collection, String open, String close, String separator, BiFunction<T, Integer, String> itemToStrF) {
         if (collection == null || collection.isEmpty()) {
             return "";
         }
@@ -459,7 +457,7 @@ public class CollectionUtils {
             }
             for (int index = 0; ; index++) {
                 T e = i.next();
-                sb.append(itemToStrF.run(e, index));
+                sb.append(itemToStrF.apply(e, index));
                 if (!i.hasNext()) {
                     break;
                 }

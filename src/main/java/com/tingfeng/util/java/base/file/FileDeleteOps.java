@@ -2,8 +2,8 @@ package com.tingfeng.util.java.base.file;
 
 import java.io.File;
 
-import com.tingfeng.util.java.base.lang.exception.BaseException;
-import com.tingfeng.util.java.base.lang.exception.IOException;
+import com.tingfeng.util.java.base.support.exception.BaseException;
+import com.tingfeng.util.java.base.support.exception.IOException;
 
 /**
  * 文件/目录删除操作实现。

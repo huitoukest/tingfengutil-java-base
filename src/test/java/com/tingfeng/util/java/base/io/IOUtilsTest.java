@@ -69,7 +69,7 @@ public class IOUtilsTest {
 
     @Test
     public void testToByteArrayNullInput() {
-        byte[] bytes = IOUtils.toByteArray(null);
+        byte[] bytes = IOUtils.toByteArray((InputStream) null);
         Assert.assertNotNull(bytes);
         Assert.assertEquals(0, bytes.length);
     }
@@ -210,7 +210,7 @@ public class IOUtilsTest {
     @Test
     public void testReadLinesNullInput() {
         List<String> lines = new ArrayList<>();
-        IOUtils.readLines(null, lines::add);
+        IOUtils.readLines((InputStream) null, lines::add);
         Assert.assertTrue(lines.isEmpty());
     }
 
@@ -496,7 +496,7 @@ public class IOUtilsTest {
                 Assert.fail("预期生产者读异常应传播到 future");
             } catch (ExecutionException e) {
                 Assert.assertTrue("异常类型不匹配: " + e.getCause(),
-                    e.getCause() instanceof com.tingfeng.util.java.base.lang.exception.IOException);
+                    e.getCause() instanceof com.tingfeng.util.java.base.support.exception.IOException);
             }
         } finally {
             executor.shutdownNow();
@@ -797,7 +797,7 @@ public class IOUtilsTest {
 
     @Test
     public void testReadLinesToListNullInput() {
-        List<String> lines = IOUtils.readLinesToList(null);
+        List<String> lines = IOUtils.readLinesToList((InputStream) null);
         Assert.assertNotNull(lines);
         Assert.assertTrue(lines.isEmpty());
     }

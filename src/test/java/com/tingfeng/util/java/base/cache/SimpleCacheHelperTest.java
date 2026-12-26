@@ -1,7 +1,6 @@
 package com.tingfeng.util.java.base.cache;
 
-import com.tingfeng.util.java.base.cache.base.WeightCacheItem;
-import com.tingfeng.util.java.base.common.utils.TestUtils;
+import com.tingfeng.util.java.base.support.test.TestUtils;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -365,47 +364,6 @@ public class SimpleCacheHelperTest {
         Assert.assertEquals(2, cache.size());
         Assert.assertNotNull(cache.get("a"));
         Assert.assertNotNull(cache.get("b"));
-    }
-
-    // ==================== SimpleCacheMember 测试 ====================
-
-    /**
-     * 测试 SimpleCacheMember 基本功能
-     */
-    @Test
-    public void testSimpleCacheMember() {
-        WeightCacheItem<String> member = new WeightCacheItem<>("test");
-
-        Assert.assertEquals(0, member.getWeight());
-        Assert.assertEquals("test", member.getValue());
-
-        member.setWeight(100);
-        member.setValue("updated");
-
-        Assert.assertEquals(100, member.getWeight());
-        Assert.assertEquals("updated", member.getValue());
-
-        // 测试链式调用
-        WeightCacheItem<String> result = member.setWeight(200).setValue("chained");
-        Assert.assertSame(member, result);
-    }
-
-    /**
-     * 测试 SimpleCacheMember 构造器
-     */
-    @Test
-    public void testSimpleCacheMemberConstructors() {
-        WeightCacheItem<String> m1 = new WeightCacheItem<>();
-        Assert.assertEquals(0, m1.getWeight());
-        Assert.assertNull(m1.getValue());
-
-        WeightCacheItem<String> m2 = new WeightCacheItem<>("value");
-        Assert.assertEquals(0, m2.getWeight());
-        Assert.assertEquals("value", m2.getValue());
-
-        WeightCacheItem<String> m3 = new WeightCacheItem<>(50, "value50");
-        Assert.assertEquals(50, m3.getWeight());
-        Assert.assertEquals("value50", m3.getValue());
     }
 
     // ==================== 权重访问频率测试 ====================

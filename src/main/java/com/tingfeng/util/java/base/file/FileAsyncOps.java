@@ -72,7 +72,7 @@ class FileAsyncOps {
 					}
 				}
 			} catch (IOException e) {
-				throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+				throw new com.tingfeng.util.java.base.support.exception.IOException(e);
 			}
 			return bos.toByteArray();
         }, es).whenComplete((r, ex) -> IOUtils.shutdownIfSelfManaged(es));
@@ -139,7 +139,7 @@ class FileAsyncOps {
 				fos.flush();
 				return true;
 			} catch (IOException e) {
-				throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+				throw new com.tingfeng.util.java.base.support.exception.IOException(e);
 			}
         }, es).whenComplete((r, ex) -> IOUtils.shutdownIfSelfManaged(es));
 	}
@@ -171,7 +171,7 @@ class FileAsyncOps {
 				fos.flush();
 				return true;
 			} catch (IOException e) {
-				throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+				throw new com.tingfeng.util.java.base.support.exception.IOException(e);
 			} finally {
 				if (fos != null) {
 					try {
@@ -257,7 +257,7 @@ class FileAsyncOps {
 				}
 				out.force(true);
 			} catch (IOException e) {
-				throw new com.tingfeng.util.java.base.lang.exception.IOException(e);
+				throw new com.tingfeng.util.java.base.support.exception.IOException(e);
 			} finally {
 				IOUtils.closeQuietly(in);
 				IOUtils.closeQuietly(out);

@@ -780,7 +780,7 @@ public class IOOverallTest {
             new RangeCachingInputStream(new BoundedInputStream(new ByteArrayInputStream(src), 32),
                 64, 128, cache2, cache2, BS);
             Assert.fail("expected project IOException");
-        } catch (com.tingfeng.util.java.base.lang.exception.IOException expected) {
+        } catch (com.tingfeng.util.java.base.support.exception.IOException expected) {
         }
         // 变体 3：start ≤ limit < end，读到 limit-start 字节后提前 EOF
         MemoryCache cache3 = new MemoryCache();

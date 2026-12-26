@@ -1,6 +1,6 @@
 package com.tingfeng.util.java.base.file;
 
-import com.tingfeng.util.java.base.lang.exception.BaseException;
+import com.tingfeng.util.java.base.support.exception.BaseException;
 import org.junit.Assert;
 import org.junit.Test;
 

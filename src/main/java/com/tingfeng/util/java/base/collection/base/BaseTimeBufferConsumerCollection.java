@@ -1,7 +1,7 @@
 package com.tingfeng.util.java.base.collection.base;
 
-import com.tingfeng.util.java.base.LogUtils;
-import com.tingfeng.util.java.base.lang.inter.collection.BufferConsumerCollection;
+import com.tingfeng.util.java.base.support.log.LogUtils;
+import com.tingfeng.util.java.base.collection.base.BufferConsumerCollection;
 
 public abstract class BaseTimeBufferConsumerCollection<T> implements BufferConsumerCollection<T>, AutoCloseable {
 
