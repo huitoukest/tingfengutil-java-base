@@ -13,7 +13,7 @@
 | 6 | `datetime` | DateUtils / LocalDateUtils / DateFormat | ✅ 已完成 | DateUtils 拆门面 + DateOps（公共配置字段与常量保留在门面，静态初始化委托 DateOps.init）；LocalDateUtils 新增有界 DateTimeFormatter 缓存（128 项）复用格式器；getRangeItems 两处 Stream 改循环 |
 | 7 | `text` | text、regex、html、template、token | ✅ 已完成（复核） | 前序重构已具备：Patterns 预编译常量、RegexCache 有界缓存、TemplateCache 无锁命中+有界 FIFO、TextBuffers 线程复用；无 >500 行工具类、无每次 Pattern.compile，未发现需改动热点 |
 | 8 | `crypto` | crypto、digest、AlgorithmType、EncryptionUtils | ✅ 已完成 | MD5Strategy/SHAStrategy 由每次 MessageDigest.getInstance 改为复用 DigestPoolHolder 固定摘要池（池化复用、语义不变）；其余策略/门面结构合规 |
-| 9 | `concurrent` | concurrent | 待办 | 线程池/限频/ThreadLocal |
+| 9 | `concurrent` | concurrent | ✅ 已完成 | NamedThreadFactory 线程命名由 String.format 改为直接拼接（避免 Formatter 开销）；线程池/限频/ThreadLocal 已采用原子窗口与命名工厂，复核通过 |
 | 10 | `pool` | pool | 待办 | ConcurrentPool 并发热路径；已知：ConcurrentPoolPolicyTest.testUnboundedQueueQueueFirstNeverExceedsCore 的 2s awaitCondition 偶发超时 flake，待本任务加固 |
 | 11 | `cache` | cache | 待办 | SimpleCacheHelper/条目模型 |
 | 12 | `bean` | bean、converter、copier | 待办 | BeanCopier/转换器注册表 |

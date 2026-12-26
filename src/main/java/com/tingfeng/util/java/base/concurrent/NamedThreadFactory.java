@@ -49,7 +49,7 @@ public class NamedThreadFactory implements ThreadFactory {
 
     @Override
     public Thread newThread(Runnable r) {
-        final Thread t = new Thread(this.group, r, String.format("%s%s", prefix, threadNumber.getAndIncrement()));
+        final Thread t = new Thread(this.group, r, prefix + threadNumber.getAndIncrement());
         //设置守护线程
         t.setDaemon(isDaemon);
         //异常处理
