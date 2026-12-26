@@ -6,14 +6,34 @@ import java.time.temporal.ChronoUnit;
 import java.time.temporal.Temporal;
 import java.time.temporal.TemporalUnit;
 import java.util.*;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * 处理时间的工具类
  * @author huitoukest
  */
 public class LocalDateUtils implements DateFormat{
+
+    private static final int MAX_FORMATTER_CACHE_SIZE = 128;
+    private static final java.util.concurrent.ConcurrentHashMap<String, DateTimeFormatter> FORMATTER_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<String, DateTimeFormatter>();
+
+    private static DateTimeFormatter getFormatter(String pattern) {
+        if (pattern == null) {
+            return DateTimeFormatter.ofPattern(pattern);
+        }
+        DateTimeFormatter cached = FORMATTER_CACHE.get(pattern);
+        if (cached != null) {
+            return cached;
+        }
+        DateTimeFormatter created = DateTimeFormatter.ofPattern(pattern);
+        if (FORMATTER_CACHE.size() < MAX_FORMATTER_CACHE_SIZE) {
+            DateTimeFormatter existing = FORMATTER_CACHE.putIfAbsent(pattern, created);
+            if (existing != null) {
+                return existing;
+            }
+        }
+        return created;
+    }
     /**
      * 计算机开始时间
      */
@@ -27,11 +47,11 @@ public class LocalDateUtils implements DateFormat{
      */
     public static final String COMMON_ZERO_TIME_STR = "0000-00-00 00:00:00.000";
 
-    public static final LocalDateTime COMPUTER_START_TIME = LocalDateTime.parse(COMPUTER_START_TIME_STR, DateTimeFormatter.ofPattern(DateFormat.FORMAT_YYYYMMDDHHMMSSSSS_THROUGH_LINE));
+    public static final LocalDateTime COMPUTER_START_TIME = LocalDateTime.parse(COMPUTER_START_TIME_STR, getFormatter(DateFormat.FORMAT_YYYYMMDDHHMMSSSSS_THROUGH_LINE));
     /**
      * 常用的最小时间
      */
-    public static final LocalDateTime COMMON_MIN_TIME = LocalDateTime.parse(COMMON_MIN_TIME_STR, DateTimeFormatter.ofPattern(DateFormat.FORMAT_YYYYMMDDHHMMSSSSS_THROUGH_LINE));
+    public static final LocalDateTime COMMON_MIN_TIME = LocalDateTime.parse(COMMON_MIN_TIME_STR, getFormatter(DateFormat.FORMAT_YYYYMMDDHHMMSSSSS_THROUGH_LINE));
 
     /**
      * 获取两个日期间的所有日期
@@ -44,8 +64,12 @@ public class LocalDateUtils implements DateFormat{
     public static List<LocalDate> getRangeItems(LocalDate startDate, LocalDate endDate,boolean containsSelf) {
         assert !endDate.isBefore(startDate);
         long distance = ChronoUnit.DAYS.between(startDate, endDate);
-        List<LocalDate> re =  Stream.iterate(startDate, d ->  d.plusDays(1))
-              .limit(distance + 1).collect(Collectors.toList());
+        List<LocalDate> re = new ArrayList<LocalDate>();
+        LocalDate current = startDate;
+        for (long i = 0; i <= distance; i++) {
+            re.add(current);
+            current = current.plusDays(1);
+        }
         if(!containsSelf){
             if(re.size() > 1) {
                 re = re.subList(1, re.size() - 1);
@@ -175,7 +199,7 @@ public class LocalDateUtils implements DateFormat{
         if(date == null){
             return null;
         }
-        return date.format(DateTimeFormatter.ofPattern(format));
+        return date.format(getFormatter(format));
     }
 
     /**
@@ -199,7 +223,7 @@ public class LocalDateUtils implements DateFormat{
         if(date == null){
             return null;
         }
-        return date.format(DateTimeFormatter.ofPattern(format));
+        return date.format(getFormatter(format));
     }
 
     /**
@@ -222,7 +246,7 @@ public class LocalDateUtils implements DateFormat{
         if(dateTime == null){
             return null;
         }
-        return dateTime.format(DateTimeFormatter.ofPattern(format));
+        return dateTime.format(getFormatter(format));
     }
 
     /**
@@ -384,11 +408,11 @@ public class LocalDateUtils implements DateFormat{
                 }
             }
             //jdk8中毫秒必须单独处理,部分格式无法处理包含毫秒的内容
-            LocalDateTime localDateTime = LocalDateTime.parse(sb.substring(0, 14), DateTimeFormatter.ofPattern(FORMAT_YYYYMMDDHHMMSS));
+            LocalDateTime localDateTime = LocalDateTime.parse(sb.substring(0, 14), getFormatter(FORMAT_YYYYMMDDHHMMSS));
             localDateTime = localDateTime.plus(Integer.valueOf(sb.substring(14)) , ChronoUnit.MILLIS);
             return localDateTime;
         }else {
-            return LocalDateTime.parse(str, DateTimeFormatter.ofPattern(FORMAT_YYYYMMDDHHMMSS_THROUGH_LINE));
+            return LocalDateTime.parse(str, getFormatter(FORMAT_YYYYMMDDHHMMSS_THROUGH_LINE));
         }
     }
 
